@@ -1,0 +1,20 @@
+name: Shared mod
+
+# The mod files in this repository must be exactly the Yandex-Music-UnCensored-Core commit
+# named in core.lock. Change the mod in Core, then: node tools/sync.mjs apply extension <this repo>
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Shared mod matches Yandex-Music-UnCensored-Core (core.lock)
+        shell: bash
+        run: |
+          git clone -q https://github.com/Mag1c3R/Yandex-Music-UnCensored-Core "$RUNNER_TEMP/ymuc-core"
+          git -C "$RUNNER_TEMP/ymuc-core" checkout -q "$(tr -d '\r\n' < core.lock)"
+          node "$RUNNER_TEMP/ymuc-core/tools/sync.mjs" check extension .

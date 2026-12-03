@@ -20,6 +20,12 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - name: Shared mod matches Yandex-Music-UnCensored-Core (core.lock)
+        shell: bash
+        run: |
+          git clone -q https://github.com/Mag1c3R/Yandex-Music-UnCensored-Core "$RUNNER_TEMP/ymuc-core"
+          git -C "$RUNNER_TEMP/ymuc-core" checkout -q "$(tr -d '\r\n' < core.lock)"
+          node "$RUNNER_TEMP/ymuc-core/tools/sync.mjs" check extension .
 
       - name: Read version
         id: v

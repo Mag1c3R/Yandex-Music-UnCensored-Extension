@@ -10,7 +10,7 @@
   // Known native My Wave surfaces: use the actual album cover, not the artist promo or wheel thumbnails.
   const VIBE='[class*="VibePage_root__"]', VIBE_COVER='[class*="VibePage_albumCover"]:not([class*="VibePage_albumCover_hidden"])', VIBE_BAR='[class*="VibePlayerBar_root"],[data-test-id="VIBE_PLAYERBAR"],[data-testid="VIBE_PLAYERBAR"]';
   const VIBE_TEST_COVER='[data-test-id="VIBE_ALBUM_COVER"],[data-testid="VIBE_ALBUM_COVER"]';
-  const BAR_COVER='[data-test-id="PLAYERBAR_DESKTOP_COVER_CONTAINER"],[data-testid="PLAYERBAR_DESKTOP_COVER_CONTAINER"]';
+  const BAR_COVER='[data-test-id="PLAYERBAR_DESKTOP_COVER_CONTAINER"],[data-testid="PLAYERBAR_DESKTOP_COVER_CONTAINER"],[class*="PlayerBarDesktop_coverContainer__"],[class*="PlayerBarDesktopWithBackgroundProgressBar_coverContainer__"]';
   const ENTITY_IMAGE='[data-test-id="ENTITY_COVER_IMAGE"],[data-testid="ENTITY_COVER_IMAGE"]';
   const WAVE_ROOTS=[VIBE,'[class*="VibePage_root"]','[class*="VibeWidget_root"]','[class*="MainPage_vibeWidgetContainer"]','[class*="MainPage_vibe__"]','[class*="VibeBlock_root__"]'];
   const WAVE_LAYOUT='[class*="DefaultLayout_rootNewVibe"],[class*="DefaultLayout_rootNewWave"],[class*="DefaultLayout_root__"],[class*="CommonLayout_root__"]';
@@ -39,7 +39,7 @@
         const u=new URL(value);return visual&&loaded&&u.origin===location.origin?u.href:'';
       }
       const host=/^([A-Za-z0-9.-]+)\//.exec(value);if(host&&CDN.has(host[1].toLowerCase()))value='https://'+value;
-      const u=new URL(value,location.origin),cdn=CDN.has(u.hostname),same=u.origin===location.origin;
+      const u=new URL(value,location.href||location.origin),cdn=CDN.has(u.hostname),same=u.origin===location.origin;
       if(u.protocol!=='https:'||u.port||u.username||u.password||(!cdn&&!same))return '';
       const path=u.pathname;
       if(same&&path==='/_next/image'){

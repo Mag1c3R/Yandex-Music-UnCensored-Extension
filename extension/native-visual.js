@@ -2,11 +2,11 @@
    No panel, duplicate image, body overlay, audio ownership or page API hooks. */
 (()=>{
  'use strict';
- const FULL='[class*="FullscreenPlayerDesktop_root__"]';
+ const FULL='[class*="FullscreenPlayerDesktop_root__"], [data-test-id="FULLSCREEN_PLAYER_MODAL"], [data-testid="FULLSCREEN_PLAYER_MODAL"]';
  const FULL_ART='[class*="FullscreenPlayerDesktopPoster_cover__"]';
  const VIBE='[class*="VibePage_root__"], [class*="VibeBlock_root__"]';
  const VIBE_ART='[class*="VibePage_albumCover__"]:not([class*="VibePage_albumCover_hidden__"]), [data-test-id="VIBE_ALBUM_COVER"], [data-testid="VIBE_ALBUM_COVER"]';
- const BAR='[data-test-id="PLAYERBAR_DESKTOP_COVER_CONTAINER"], [class*="VibePlayerBar_root__"]';
+ const BAR='[data-test-id="PLAYERBAR_DESKTOP_COVER_CONTAINER"], [data-testid="PLAYERBAR_DESKTOP_COVER_CONTAINER"], [class*="PlayerBarDesktop_coverContainer__"], [class*="PlayerBarDesktopWithBackgroundProgressBar_coverContainer__"], [class*="VibePlayerBar_root__"], [data-test-id="VIBE_PLAYERBAR"]';
  const FULL_WRAPPER='[class*="FullscreenPlayerDesktopPoster_root__"]';
  const CONTROL='button,a[href],input,select,textarea,[role="button"],[role="link"],[role="slider"],[contenteditable="true"],h1,h2,h3,[role="heading"],[class*="FullscreenPlayerDesktopContent_title__"],[class*="FullscreenPlayerDesktopContent_artists__"],[class*="FullscreenPlayerDesktopContent_syncLyricsContent__"],[class*="FullscreenPlayerDesktopControls_root__"],[class*="FullscreenPlayerDesktopContent_slider__"],[class*="VibePage_entityMetaBody__"],[class*="VibePlayerbarTimecodeContent_trackName__"],[class*="VibePlayerbarTrackName_trackNameText__"],[class*="VibePlayerbarMeta_trackNameText__"],[class*="VibePlayerControls_root__"]';
  const CDN=new Set(['music-avatars.music.yandex.net','avatars.yandex.net','avatars.mds.yandex.net','avatars.mdst.yandex.net','avatars.mds.yandex.com','avatars.mdst.yandex.com']);
@@ -20,7 +20,7 @@
  const active=()=>enabled&&visible()&&desktop()&&forced?.matches!==true&&html()?.getAttribute('data-fc-theme')==='on';
  function approvedCover(value){
   if(typeof value!=='string'||value.length>2048||/[\u0000-\u001f\u007f\\]/.test(value))return '';
-  try{const u=new URL(value,location.origin);if(u.protocol!=='https:'||u.port||u.username||u.password||(!CDN.has(u.hostname)&&u.origin!==location.origin))return '';
+  try{const u=new URL(value,location.href||location.origin);if(u.protocol!=='https:'||u.port||u.username||u.password||(!CDN.has(u.hostname)&&u.origin!==location.origin))return '';
    if(!/^\/get-music-(?:content|user|misc)\//i.test(u.pathname)&&!(u.origin===location.origin&&/^\/(?:cover|covers|images\/covers)\//i.test(u.pathname)))return '';
    u.hash='';return u.href;
   }catch{return ''}

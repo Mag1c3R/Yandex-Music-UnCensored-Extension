@@ -314,7 +314,9 @@ html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-wave-shell="on"] :is([
 
 html[data-fc-theme="on"] :is(
   [data-test-id="PLAYERBAR_DESKTOP"],
+  [data-testid="PLAYERBAR_DESKTOP"],
   [class*="PlayerBarDesktop_root__"],
+  [class*="PlayerBarDesktopWithBackgroundProgressBar_root__"],
   [class*="PlayerBarDesktopWithBackgroundProgressBar_player__"]
 ) {
   --ym-controls-color-primary-default-enabled: var(--fc-ui-accent);
