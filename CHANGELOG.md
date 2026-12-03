@@ -1,5 +1,9 @@
 # Изменения
 
+## 0.4.8.2
+
+- Индекс треков («Наша база») теперь берётся из [Mag1c3R/Yandex-Music-UnCensored-Data](https://github.com/Mag1c3R/Yandex-Music-UnCensored-Data). Он собран тем же способом, что и база Iakovyt, но в него попадают только треки, чьи аудиофайлы реально есть в источниках, и он сам пополняется раз в 6 часов.
+
 ## 0.4.8.1
 
 Первая сборка Mag1c3R на основе [Yandex-Music-UnCensored 0.4.8](https://github.com/Iakovyt/Yandex-Music-UnCensored) от Iakovyt.

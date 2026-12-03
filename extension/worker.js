@@ -8,7 +8,7 @@ const C=FKBrowserCore;
 const EXTRAS=C.supplementalCatalog(FKSupplementalCatalog);
 const LEGACY='https://raw.githubusercontent.com/Hazzz895/FckCensorData/refs/heads/main/';
 const V2='https://raw.githubusercontent.com/fcensor-data/FkCensorData/refs/heads/main/';
-const OWN='https://raw.githubusercontent.com/Iakovyt/Yandex-Music-UnCensored-Data/refs/heads/main/';
+const OWN='https://raw.githubusercontent.com/Mag1c3R/Yandex-Music-UnCensored-Data/refs/heads/main/';
 const CACHE_VERSION=5;
 const TTL=6*60*60*1000, PARTIAL_TTL=5*60*1000, MAX_AUDIO=24*1024*1024, MAX_CATALOG=2*1024*1024;
 const AUDIO_BUDGET=6500, OWN_FIRST_BUDGET=3000;
