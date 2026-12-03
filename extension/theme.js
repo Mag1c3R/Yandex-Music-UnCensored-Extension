@@ -1,7 +1,9 @@
 /* Original isolated-world visual theme. No changes to playback, catalog or page APIs. */
 (()=>{
   'use strict';
-  const ATTR='data-fc-theme', FULLSCREEN_ATTR='data-fc-fullscreen', WAVE_ATTR='data-fc-wave', WAVE_SHELL_ATTR='data-fc-wave-shell', COVER_ATTR='data-fc-has-cover', MODE_ATTR='data-fc-stage-mode', INTENSITY='--fc-stage-intensity', HOST='fc-atmosphere', VARS=['--fc-accent','--fc-accent-rgb','--fc-cover',INTENSITY,'--fc-cover-fallback'];
+  const ATTR='data-fc-theme', FULLSCREEN_ATTR='data-fc-fullscreen', WAVE_ATTR='data-fc-wave', WAVE_SHELL_ATTR='data-fc-wave-shell', COVER_ATTR='data-fc-has-cover', MODE_ATTR='data-fc-stage-mode', INTENSITY='--fc-stage-intensity', HOST='fc-atmosphere', VARS=['--fc-accent','--fc-accent-rgb','--fc-cover',INTENSITY,'--fc-cover-fallback','--fc-cover-prev'];
+  // An empty cover is a transparent image, not 'none', so -webkit-cross-fade() always has two images.
+  const BLANK='linear-gradient(transparent,transparent)', FADE_ATTR='data-fc-fade', FADING_ATTR='data-fc-cover-fade';
   const SETTINGS=['themeEnabled','stageMode','stageIntensity'], changedKeys=new Set();
   let stageMode='cover',stageIntensity=65;
   const PLAYER='[class*="PlayerBar"], [class*="playerBar"], [class*="PlayerControls"], [class*="player-controls"], [data-testid="player" i], [data-testid="player-bar" i], [data-testid="player-controls" i], [data-test-id="player-bar" i], [data-test-id="PLAYERBAR_DESKTOP"]';
@@ -22,7 +24,7 @@
   const FULLSCREEN_TITLE='[class*="FullscreenPlayerDesktopContent_title__"]', FULLSCREEN_ARTIST='[class*="FullscreenPlayerDesktopContent_artists__"]';
   const CDN=new Set(['avatars.yandex.net','avatars.mds.yandex.net','avatars.mdst.yandex.net','avatars.mds.yandex.com','avatars.mdst.yandex.com','avatars.yandex.ru','avatars.mds.yandex.ru','avatars.mdst.yandex.ru','avatars.yandex.com','music-avatars.music.yandex.net']);
   const FALLBACK=['#d9ff65','#8fe8ff','#b8adff','#ffb4bc','#ffd58a','#8cf2c5','#f4acff','#a2c6ff'];
-  let enabled=false,suspended=false,generation=0,interval=null,root=null,host=null,key=null,pending=null,currentTrack=null,fullscreenRoot=null,waveRoot=null,waveShell=null;
+  let enabled=false,suspended=false,generation=0,interval=null,root=null,host=null,key=null,pending=null,currentTrack=null,fullscreenRoot=null,waveRoot=null,waveShell=null,coverLoad=null,fadeStep='b',fadeTimer=null;
   const paletteCache=new Map();let localTried=new WeakMap();
   function safeCover(raw,visual=false,loaded=false,depth=0){
     // Metadata/lazy candidates never gain the trust of a verified visible native
@@ -248,9 +250,15 @@
       if(box.width*box.height>=area){area=box.width*box.height;best=panel}
     }}catch{}return best
   }
+  function markFade(el){
+    if(!el||el.hasAttribute(FADE_ATTR))return;
+    // The cover fade is a short CSS animation: use it only where the site runs none of its own.
+    try{if(getComputedStyle(el).animationName==='none')el.setAttribute(FADE_ATTR,'on')}catch{}
+  }
   function updateFullscreen(panel){
-    if(panel!==fullscreenRoot){fullscreenRoot?.removeAttribute(FULLSCREEN_ATTR);fullscreenRoot=panel}
+    if(panel!==fullscreenRoot){fullscreenRoot?.removeAttribute(FULLSCREEN_ATTR);fullscreenRoot?.removeAttribute(FADE_ATTR);fullscreenRoot=panel}
     if(panel&&panel.getAttribute(FULLSCREEN_ATTR)!=='on')panel.setAttribute(FULLSCREEN_ATTR,'on');
+    markFade(panel);
   }
   function fullscreenImages(panel){
     if(!panel)return new Map();
@@ -283,9 +291,10 @@
     let shell=null;
     if(wave){try{shell=wave.closest?.(WAVE_LAYOUT)||wave.closest?.(WAVE_WRAP)||wave}catch{shell=wave}}
     if(waveRoot!==wave){waveRoot?.removeAttribute(WAVE_ATTR);waveRoot=wave}
-    if(waveShell!==shell){waveShell?.removeAttribute(WAVE_SHELL_ATTR);waveShell=shell}
+    if(waveShell!==shell){waveShell?.removeAttribute(WAVE_SHELL_ATTR);waveShell?.removeAttribute(FADE_ATTR);waveShell=shell}
     if(wave&&wave.getAttribute(WAVE_ATTR)!=='on')wave.setAttribute(WAVE_ATTR,'on');
     if(shell&&shell.getAttribute(WAVE_SHELL_ATTR)!=='on')shell.setAttribute(WAVE_SHELL_ATTR,'on');
+    markFade(shell);
   }
   function readCover(panel=findFullscreen(),wave=panel?null:findWave()){
     const meta=metadata(),preferred=metadataCover(meta),vibes=panel?fullscreenImages(panel):vibeImages(wave),bars=barImages(),metaIdentity=identity(preferred);
@@ -348,7 +357,7 @@
     const normalized=String(stageIntensity/100);
     if(root.style.getPropertyValue(INTENSITY)!==normalized)root.style.setProperty(INTENSITY,normalized);
   }
-  function clearRoot(target){if(target){target.removeAttribute(ATTR);target.removeAttribute(MODE_ATTR);target.removeAttribute(COVER_ATTR);for(const v of VARS)target.style.removeProperty(v)}}
+  function clearRoot(target){if(target){clearTimeout(fadeTimer);fadeTimer=null;target.removeAttribute(FADING_ATTR);target.removeAttribute(ATTR);target.removeAttribute(MODE_ATTR);target.removeAttribute(COVER_ATTR);for(const v of VARS)target.style.removeProperty(v)}}
   function ensureHost(nativeSurface){
     const target=document.documentElement;if(!target)return false;
     if(root!==target){clearRoot(root);root=target;key=null;root.setAttribute(ATTR,'on')}
@@ -368,6 +377,29 @@
     // Stop only our detached sampling image, never an image owned by the web player.
     try{p.image.removeAttribute('src')}catch{}
   }
+  // Track change: load the next cover first, then blend old -> new for 0.9 s
+  // (theme.css, data-fc-cover-fade) instead of switching in one frame.
+  // A cover that is slow or fails still applies after 1.6 s.
+  function cancelCover(){if(coverLoad){clearTimeout(coverLoad.timer);coverLoad.image.onload=coverLoad.image.onerror=null;coverLoad=null}}
+  function setCover(css){
+    const old=root.style.getPropertyValue(VARS[2]);
+    root.style.setProperty(VARS[5],old||BLANK);root.style.setProperty(VARS[2],css);
+    if(!old||old===css)return;
+    // Alternate the animation name so a new track during a fade restarts it.
+    fadeStep=fadeStep==='a'?'b':'a';root.setAttribute(FADING_ATTR,fadeStep);
+    clearTimeout(fadeTimer);const target=root;fadeTimer=setTimeout(()=>{fadeTimer=null;target.removeAttribute(FADING_ATTR)},1000);
+  }
+  function showCover(url){
+    const css=url?'url('+JSON.stringify(url)+')':BLANK;
+    if(coverLoad?.css===css)return;cancelCover();
+    if(!root||root.style.getPropertyValue(VARS[2])===css)return;
+    // The first cover (nothing to blend from) and "no cover" apply at once.
+    if(!url||!root.style.getPropertyValue(VARS[2])){setCover(css);return}
+    const image=new Image(),apply=()=>{if(coverLoad?.image!==image)return;cancelCover();if(enabled&&root)setCover(css)};
+    coverLoad={css,image,timer:setTimeout(apply,1600)};
+    image.onload=()=>{(image.decode?image.decode().catch(()=>{}):Promise.resolve()).then(apply)};image.onerror=apply;
+    try{image.decoding='async';image.src=url}catch{apply()}
+  }
   function cache(key,accent){paletteCache.delete(key);paletteCache.set(key,accent);while(paletteCache.size>20)paletteCache.delete(paletteCache.keys().next().value)}
   function sampleLocal(current){
     const img=current.img;const shown=img?safeCover(img.currentSrc||img.src,true,img.complete===true&&img.naturalWidth>=24&&img.naturalHeight>=24):'';if(!shown||identity(shown)!==identity(current.url)||!img?.complete||!img.naturalWidth||!img.naturalHeight||localTried.get(img)===current.url)return false;
@@ -377,9 +409,9 @@
   function inspect(){
     if(!enabled||suspended||document.hidden)return;
     const panel=findFullscreen(),wave=panel?null:findWave();updateFullscreen(panel);updateWave(wave);if(!ensureHost(panel||wave))return;
-    const current=readCover(panel,wave);currentTrack=current;if(current.url){if(root.getAttribute(COVER_ATTR)!=='on')root.setAttribute(COVER_ATTR,'on')}else root.removeAttribute(COVER_ATTR);const fallbackCss=current.fallbackUrl?'url('+JSON.stringify(current.fallbackUrl)+')':'none';if(root.style.getPropertyValue('--fc-cover-fallback')!==fallbackCss)root.style.setProperty('--fc-cover-fallback',fallbackCss);if(current.key===key){if(current.url)sampleLocal(current);return}
+    const current=readCover(panel,wave);currentTrack=current;if(current.url){if(root.getAttribute(COVER_ATTR)!=='on')root.setAttribute(COVER_ATTR,'on')}else root.removeAttribute(COVER_ATTR);const fallbackCss=current.fallbackUrl?'url('+JSON.stringify(current.fallbackUrl)+')':BLANK;if(root.style.getPropertyValue('--fc-cover-fallback')!==fallbackCss)root.style.setProperty('--fc-cover-fallback',fallbackCss);if(current.key===key){if(current.url)sampleLocal(current);return}
     key=current.key;generation++;cancelSample();const gen=generation;
-    root.style.setProperty(VARS[2],current.url?'url('+JSON.stringify(current.url)+')':'none');
+    showCover(current.url);
     const base=fallback(key);setAccent(paletteCache.get(key)||base);
     if(!current.url||sampleLocal(current)||paletteCache.has(key))return;
     // Try CORS once per cover using a small bounded independent image request.
@@ -409,7 +441,7 @@
       suspended=false;key=null;document.addEventListener('visibilitychange',visibility);
       window.addEventListener('pagehide',pagehide);window.addEventListener('pageshow',pageshow);resume();return
     }
-    generation++;stopPolling();key=null;currentTrack=null;updateFullscreen(null);updateWave(null);paletteCache.clear();localTried=new WeakMap();host?.remove();host=null;clearRoot(root);root=null;
+    generation++;stopPolling();cancelCover();key=null;currentTrack=null;updateFullscreen(null);updateWave(null);paletteCache.clear();localTried=new WeakMap();host?.remove();host=null;clearRoot(root);root=null;
     document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',pagehide);window.removeEventListener('pageshow',pageshow)
   }
   function updatePreset(values){

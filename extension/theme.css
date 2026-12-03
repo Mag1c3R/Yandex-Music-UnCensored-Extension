@@ -332,6 +332,43 @@ html[data-fc-theme="on"] [class*="CommonTrack_root_current__"]:not([class*="Comm
   background-color: rgba(var(--fc-accent-rgb, 217, 255, 101), .13) !important;
 }
 
+/* Track change: theme.js loads the next cover, then sets data-fc-cover-fade
+   for 0.9 s. Only then do these surfaces paint a blend of the previous and the
+   new cover; at rest the plain layers above apply. data-fc-fade marks native
+   surfaces that run no animation of their own. */
+@property --fc-fade { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@keyframes fc-cover-fade-a { from { --fc-fade: 0%; } to { --fc-fade: 100%; } }
+@keyframes fc-cover-fade-b { from { --fc-fade: 0%; } to { --fc-fade: 100%; } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-fc-theme="on"][data-fc-cover-fade] #fc-atmosphere[data-fc-owned="atmosphere"]::before {
+    background-image: -webkit-cross-fade(var(--fc-cover-prev), var(--fc-cover), var(--fc-fade)), var(--fc-cover-fallback, none);
+  }
+  @media (forced-colors: none) {
+    html[data-fc-theme="on"][data-fc-has-cover="on"][data-fc-cover-fade] [data-fc-wave-shell="on"][data-fc-fade="on"] {
+      background-image: var(--fc-wave-scrim), -webkit-cross-fade(var(--fc-cover-prev), var(--fc-cover), var(--fc-fade)), var(--fc-cover-fallback, none) !important;
+    }
+    html[data-fc-theme="on"][data-fc-has-cover="on"][data-fc-cover-fade] [data-fc-wave-shell="on"][data-fc-fade="on"][data-fc-art-blur="on"]::before {
+      background-image: var(--fc-wave-scrim), -webkit-cross-fade(var(--fc-cover-prev), var(--fc-cover), var(--fc-fade)), var(--fc-cover-fallback, none);
+    }
+    html[data-fc-theme="on"][data-fc-has-cover="on"][data-fc-cover-fade] [data-fc-fullscreen="on"][data-fc-fade="on"] {
+      background-image: var(--fc-fullscreen-scrim), -webkit-cross-fade(var(--fc-cover-prev), var(--fc-cover), var(--fc-fade)), var(--fc-cover-fallback, none) !important;
+    }
+    html[data-fc-theme="on"][data-fc-has-cover="on"][data-fc-cover-fade] [data-fc-fullscreen="on"][data-fc-fade="on"][data-fc-art-blur="on"]::before {
+      background-image: var(--fc-fullscreen-scrim), -webkit-cross-fade(var(--fc-cover-prev), var(--fc-cover), var(--fc-fade)), var(--fc-cover-fallback, none);
+    }
+  }
+  html[data-fc-theme="on"][data-fc-cover-fade] #fc-atmosphere[data-fc-owned="atmosphere"]::before,
+  html[data-fc-theme="on"][data-fc-cover-fade] [data-fc-fade="on"],
+  html[data-fc-theme="on"][data-fc-cover-fade] [data-fc-fade="on"][data-fc-art-blur="on"]::before {
+    animation: fc-cover-fade-a .9s ease both;
+  }
+  html[data-fc-theme="on"][data-fc-cover-fade="b"] #fc-atmosphere[data-fc-owned="atmosphere"]::before,
+  html[data-fc-theme="on"][data-fc-cover-fade="b"] [data-fc-fade="on"],
+  html[data-fc-theme="on"][data-fc-cover-fade="b"] [data-fc-fade="on"][data-fc-art-blur="on"]::before {
+    animation-name: fc-cover-fade-b;
+  }
+}
+
 /* No recurring animation or expensive animated blur. */
 @media (prefers-reduced-motion: reduce) {
   html[data-fc-theme="on"] #fc-atmosphere[data-fc-owned="atmosphere"],
