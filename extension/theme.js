@@ -414,7 +414,7 @@
   }
   function updatePreset(values){
     const has=(k)=>Object.prototype.hasOwnProperty.call(values,k);
-    if(has('stageMode'))stageMode=['cover','pulse','orbit'].includes(values.stageMode)?values.stageMode:'cover';
+    if(has('stageMode'))stageMode='cover';
     if(has('stageIntensity'))stageIntensity=typeof values.stageIntensity==='number'&&Number.isFinite(values.stageIntensity)?Math.max(0,Math.min(100,values.stageIntensity)):65;
     // Keep mode changes independent of cover selection and rendering lifecycle.
     // In particular, changing presets does not recreate the host or resample artwork.

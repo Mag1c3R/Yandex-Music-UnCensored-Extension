@@ -1,7 +1,6 @@
 'use strict';
 importScripts('core.js');
 importScripts('supplemental.js');
-importScripts('capture-worker.js');
 importScripts('selfupdate.js');
 importScripts('updater.js');
 const C=FKBrowserCore;
@@ -178,4 +177,4 @@ async function route(msg,sender){
   if(own&&msg.type==='toggle'){await chrome.storage.local.set({enabled:msg.enabled===true});return summary()}
   return {ok:false,error:'Недопустимый запрос'};
 }
-chrome.runtime.onMessage.addListener((msg,sender,send)=>{if(FKStageCapture.owns(msg))return FKStageCapture.handle(msg,sender,send);route(msg,sender).then(send,e=>send({ok:false,error:String(e.message||e)}));return true});
+chrome.runtime.onMessage.addListener((msg,sender,send)=>{route(msg,sender).then(send,e=>send({ok:false,error:String(e.message||e)}));return true});

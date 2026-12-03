@@ -1,0 +1,93 @@
+/* Yandex Music look for the settings panel (macOS app) and the extension popup:
+   #121212 surface, #1d1d1d cards, #ff0 accent with black text, YS Text / YSMusic
+   Headline with system fallbacks, pill buttons and iOS-like switches.
+   Same design as the Android app (mod/android-panel.css there). */
+:root, :host {
+  --bg: #121212;
+  --surface: #1d1d1d;
+  --stroke: rgba(255, 255, 255, .1);
+  --text: #fff;
+  --muted: rgba(255, 255, 255, .6);
+  --accent: #ff0;
+  --ym-on-accent: #000;
+  --ym-fill: rgba(255, 255, 255, .08);
+  --ym-fill-pressed: rgba(255, 255, 255, .14);
+  --ym-font: "YS Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --ym-head: "YSMusic Headline", "YS Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font: 14px/1.4 var(--ym-font);
+  color: var(--text);
+}
+:root { background: var(--bg); }
+body { background: var(--bg); }
+main { background: var(--bg); gap: 10px; }
+
+/* header */
+main > header { gap: 10px; }
+main > header .mark { border-radius: 8px; }
+main > header h1 { font: 700 18px/1.15 var(--ym-head) !important; letter-spacing: -.01em; }
+main > header h1 .brand-prefix { color: var(--muted); font-weight: 700; }
+main > header h1 .brand-main { color: var(--accent); }
+main > header .version { background: var(--ym-fill) !important; color: var(--muted) !important; border: 0 !important; border-radius: 999px !important; }
+
+/* cards */
+main .control, main .catalog, main .consent, main .startup-diagnostics, main .theme-panel,
+main .update-banner {
+  background: var(--surface) !important;
+  border: 0 !important; border-radius: 16px !important;
+  box-shadow: none !important;
+}
+main .theme-panel .theme-control { background: transparent !important; }
+main h2, main .control h2 { font: 700 17px/1.2 var(--ym-head) !important; color: var(--text); }
+main p, main .notice, main .theme-caption, main .consent p { color: var(--muted) !important; }
+
+/* status */
+main .status[data-state="active"] { color: var(--text); }
+main .status[data-state="active"] .dot { background: var(--accent) !important; box-shadow: 0 0 0 3px rgba(255, 255, 0, .15); }
+
+/* switch */
+main .switch { width: 46px !important; height: 28px !important; flex: none; }
+main .track { width: 46px !important; height: 28px !important; border-radius: 14px !important; border: 0 !important; background: rgba(255, 255, 255, .2) !important; }
+main .track::after { width: 22px !important; height: 22px !important; top: 3px !important; left: 3px !important; border-radius: 50% !important; background: #fff !important; box-shadow: 0 2px 5px rgba(0, 0, 0, .35); }
+main .switch input:checked + .track { background: var(--accent) !important; }
+main .switch input:checked + .track::after { transform: translateX(18px) !important; background: var(--ym-on-accent) !important; }
+
+/* numbers */
+main .metric { background: transparent !important; border: 0 !important; }
+main .metric + .metric { border-left: 1px solid var(--stroke) !important; }
+main .metric strong { font: 700 26px/1.1 var(--ym-head) !important; color: var(--text); }
+main .updated, main .own-data { border-color: var(--stroke) !important; background: transparent !important; }
+main .own-data-row a { color: var(--text) !important; }
+
+/* buttons */
+main button.primary, main button.secondary, main .startup-diagnostics button, main .diagnostics-button,
+main .update-line button, main .update-banner button, main #ymuc-update-row button {
+  border-radius: 999px !important; border: 0 !important; font-family: var(--ym-font) !important; font-weight: 500 !important;
+}
+main button.primary { background: var(--accent) !important; color: var(--ym-on-accent) !important; }
+main button.primary:hover:not(:disabled) { filter: brightness(.92); }
+main button.secondary, main .startup-diagnostics button, main .diagnostics-button,
+main .update-line button, main #ymuc-update-row button { background: var(--ym-fill) !important; color: var(--text) !important; }
+main button.secondary:hover:not(:disabled), main .diagnostics-button:hover:not(:disabled),
+main .update-line button:hover:not(:disabled), main #ymuc-update-row button:hover:not(:disabled) { background: var(--ym-fill-pressed) !important; }
+main .update-banner button { background: var(--accent) !important; color: var(--ym-on-accent) !important; }
+main button svg { stroke: currentColor; }
+
+/* Атмосфера: cover only. Pulse/Orbit, particles and the sound spectrum are removed. */
+main .mode-grid, main .particles-label, main .stage-actions, main #stageCapture,
+main #captureNotice, main #stageHint { display: none !important; }
+main .stage-tuning, main .stage-tuning[open] { background: transparent !important; border-color: var(--stroke) !important; }
+main #stageIntensity { accent-color: var(--accent); }
+
+main a { color: var(--muted); }
+main a:hover { color: var(--text); }
+main footer { border-color: var(--stroke) !important; }
+main .error { color: #ff6b6b !important; }
+
+/* app version + update button (macOS) */
+main #ymuc-update-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--surface); border-radius: 16px; padding: 10px 10px 10px 14px; color: var(--muted); font-size: 13px;
+}
+main #ymuc-update-row button { min-height: 34px; padding: 0 14px; font-size: 13px; cursor: pointer; }
+main #ymuc-update-row button.primary { background: var(--accent) !important; color: var(--ym-on-accent) !important; }
+main #ymuc-update-row span { min-width: 0; }

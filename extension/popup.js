@@ -75,7 +75,7 @@ $('open').addEventListener('click',async()=>{
 });
 
 // Atmosphere and stage preferences are independent of the catalog/anti-censor state.
-const modes={cover:'modeCover',pulse:'modePulse',orbit:'modeOrbit'};
+const modes={cover:'modeCover'};
 const prefKeys=['themeEnabled','stageMode','stageIntensity','stageParticles'];
 const prefs={themeEnabled:true,stageMode:'cover',stageIntensity:65,stageParticles:false};
 const revisions=Object.fromEntries(prefKeys.map(key=>[key,0]));
@@ -209,11 +209,6 @@ async function currentMusicTab(){
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   return validMusicTab(tab)?tab:null;
 }
-async function requestCapture(type,tabId){
-  const res=await chrome.runtime.sendMessage({type,tabId});
-  if(res?.tabId===tabId&&typeof res.active==='boolean')captureActive=res.active;
-  if(!res?.ok||res.tabId!==tabId||typeof res.active!=='boolean')throw Error(res?.error||'Не удалось проверить звук');
-}
 function renderNativeCaption(){
   let caption='Обложка трека → фон всей страницы', attention=false;
   if(nativeQueried&&!nativeState){
@@ -306,40 +301,11 @@ async function checkStageTab(){
     activeTabId=tab?.id??null;
     captureActive=false;
     if(tab){
-      try{await requestCapture('stage-capture-status',tab.id)}
-      catch(e){stageError(e?.message||'Не удалось проверить звук')}
       await readNativeStatus(tab.id);
     }
   }catch(e){stageError(e?.message||'Не удалось проверить вкладку')}
   finally{checkingTab=false;renderStage();queueNativeRefresh()}
 }
-async function ensureTheme(){
-  if(!prefs.themeEnabled){
-    if(!await savePref('themeEnabled',true)||!prefs.themeEnabled)throw Error('Не удалось включить Атмосферу');
-  }
-}
-async function captureAction(){
-  if(checkingTab||stageBusy||prefsLoading||pending.has('themeEnabled')||activeTabId===null)return;
-  const wasActive=captureActive;
-  stageBusy=true;stageError();renderTheme();renderSettings();renderStage();
-  try{
-    const tab=await currentMusicTab();
-    if(tab?.id!==activeTabId){
-      // A stale button cannot start capture on a different tab.
-      await checkStageTab();
-      throw Error('Активная вкладка изменилась. Повтори действие.');
-    }
-    const tabId=tab.id;
-    if(wasActive)await requestCapture('stage-capture-stop',tabId);
-    else{
-      // Native page effects use the tab audio directly.
-      await ensureTheme();
-      await requestCapture('stage-capture-start',tabId);
-    }
-  }catch(e){stageError(e?.message||'Не удалось выполнить действие')}
-  finally{stageBusy=false;renderTheme();renderSettings();renderStage()}
-}
-$('stageCapture').addEventListener('click',captureAction);
 $('waveDiagnostics').addEventListener('click',diagnoseWave);
 run({type:'status'});
 loadTheme();

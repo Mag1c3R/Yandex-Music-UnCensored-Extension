@@ -9,7 +9,7 @@
   }
   function stopCapture(){
     try{globalThis.FKNativeAtmosphere?.onFrame(inactive())}catch{}
-    try{chrome.runtime.sendMessage({type:'stage-capture-stop'}).catch(()=>{})}catch{}
+    
   }
   function apply(value,changed=false){
     const next=value===undefined||value===true;
@@ -194,17 +194,6 @@
       else{let report;try{report=diagnosticReport()}catch{report='Native atmosphere diagnostics unavailable'}respond?.({ok:true,report})}
       return false
     }
-    if(message?.type!=='stage-spectrum'||!trusted(sender))return false;
-    let ok=false;
-    try{
-      const native=globalThis.FKNativeAtmosphere;
-      if(enabled&&!suspended&&!document.hidden&&native?.active()===true&&typeof native.onFrame==='function'){
-        if(message.active===false){native.onFrame(inactive());ok=true}
-        else if(message.active===true&&Array.isArray(message.bins)&&message.bins.length){
-          native.onFrame({type:'stage-spectrum',active:true,bins:Array.from(message.bins.slice(0,48),unit),energy:unit(message.energy)});ok=true
-        }
-      }
-    }catch{} // A failed native consumer must not keep an audible capture alive.
-    respond?.({ok});return false
+    return false
   });
 })();
