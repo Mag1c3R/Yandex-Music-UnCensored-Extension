@@ -168,7 +168,7 @@ async function route(msg,sender){
   if(!msg||typeof msg.type!=='string')return {ok:false};
   if(msg.type==='catalog'&&site)return summary();
   if(msg.type==='audio'&&site){const key=C.id(msg.id);return key?audio(key):{ok:false,error:'Некорректный ID'}}
-  if(msg.type==='search'&&site)return search(msg.query);
+  if(msg.type==='search'&&(site||own))return search(msg.query);
   if(own&&msg.type==='status')return summary();
   if(own&&msg.type==='refresh')return summary(true);
   if(own&&msg.type==='updateStatus')return YMUCUpdater.status();

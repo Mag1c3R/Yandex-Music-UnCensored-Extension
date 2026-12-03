@@ -22,6 +22,13 @@
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
   `;
   let host,ui,enabled=false,opened=false,dismissed=false,lastRoute='',lastSiteQuery='',lastDirectId='',querySeq=0,playSeq=0,debounce,blobUrl='',currentId='',playingRow=null,activeQuery='',nativeOpen=false,lastVolume=1;
+  let remote=false;
+  function remoteState(){
+    if(!ui)return {ok:true,enabled:false,id:''};
+    const playing=Boolean(blobUrl&&currentId&&!ui.audio.paused&&!ui.audio.ended);
+    return {ok:true,enabled,id:currentId,title:ui.nowName.textContent,playing,loading:Boolean(currentId&&!blobUrl&&!ui.playStatus.classList.contains('error')),
+      status:ui.playStatus.textContent,error:ui.playStatus.classList.contains('error')}
+  }
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n};
   const logo=cls=>{const box=el('span',cls);box.setAttribute('aria-hidden','true');box.innerHTML='<svg viewBox="16 16 76 76"><g transform="translate(54 54) scale(.85) translate(-54 -54)"><path fill="currentColor" d="M56 26h18a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H62v28a13 13 0 1 1-10-12.6V30a4 4 0 0 1 4-4z"/><rect x="8" y="44.5" width="98" height="5" fill="#000" transform="rotate(-30 57 47)"/></g></svg>';return box};
   function glyph(button,name){if(button.dataset.glyph===name)return;button.dataset.glyph=name;const icon=el('span','glyph glyph-'+name);icon.setAttribute('aria-hidden','true');button.replaceChildren(icon)}
@@ -73,7 +80,7 @@
     const seq=playSeq;
     if(!ui.audio.paused&&!ui.audio.ended){ui.audio.pause();return}
     if(ui.audio.ended){try{ui.audio.currentTime=0}catch{}}
-    try{await ui.audio.play()}catch{if(seq===playSeq&&enabled){nativeControls(true);setPlayStatus('Нажми ▶ в стандартном плеере.');ui.audio.focus()}}
+    try{await ui.audio.play()}catch{if(seq===playSeq&&enabled){if(remote&&!opened){setPlayStatus('Браузер не дал включить звук: кликни по вкладке Яндекс Музыки и нажми ▶ ещё раз.',true)}else{nativeControls(true);setPlayStatus('Нажми ▶ в стандартном плеере.');ui.audio.focus()}}}
     if(seq===playSeq)updateControls()
   }
   function seekAudio(){
@@ -157,7 +164,7 @@
       const time=duration(rec.durationMs);if(time)meta.append(el('span','duration',time));
       row.append(button,track,meta);ui.list.append(row);
       if(currentId===rec.id){if(playingRow)playingRow.classList.remove('active');button.classList.add('active');playingRow=button;updateControls()}
-      button.addEventListener('click',()=>play(rec,button))
+      button.addEventListener('click',()=>{remote=false;play(rec,button)})
     }
   }
   async function search(q,{automatic=false,force=false}={}){
@@ -238,6 +245,19 @@
     chrome.storage.local.get(['enabled']).then(v=>toggle(v.enabled)).catch(()=>toggle(false));
     chrome.storage.onChanged.addListener((changes,area)=>{if(area!=='local')return;if(changes.enabled)toggle(changes.enabled.newValue);if(changes.catalog&&enabled&&(opened||lastSiteQuery))queueSearch(ui.input.value,!!lastSiteQuery,true)});
     chrome.runtime.onMessage.addListener((msg,sender,respond)=>{if(msg?.kind!=='open-restored')return;if(enabled)manualOpen(true);respond?.({ok:enabled})});
+    // Мини-плеер в попапе расширения: поиск там, звук здесь, на вкладке Яндекс Музыки.
+    chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
+      if(sender?.id!==chrome.runtime.id||sender.tab)return;
+      if(msg?.kind==='restored-state'){respond(remoteState());return}
+      if(msg?.kind==='restored-play'){
+        const r=msg.record||{};if(!enabled||!isId(r.id)){respond({ok:true,enabled,id:'',error:true});return}
+        remote=true;const rec={id:String(r.id),title:clean(r.title)||'Трек '+r.id,artists:clean(r.artists)};
+        play(rec,iconButton('play','play',rec.title)).finally(()=>respond(remoteState()));return true}
+      if(msg?.kind==='restored-control'){
+        if(msg.action==='stop'){stopAudio();respond(remoteState());return}
+        if(msg.action==='toggle'){remote=true;toggleAudio().finally(()=>respond(remoteState()));return true}
+      }
+    });
     document.addEventListener('input',e=>{if(!enabled||!isSearchField(e.target))return;const q=clean(e.target.value);if(!q){lastSiteQuery='';clearTimeout(debounce);querySeq++;activeQuery='';ui.input.value='';ui.list.replaceChildren();updateLauncher(0);if(opened){setStatus('Введи название или артиста');showEmpty(false)};return}lastSiteQuery=q;ui.input.value=q;queueSearch(q,true,true)},true);
     window.addEventListener('message',e=>{const d=e.data;if(e.source===window&&e.origin===location.origin&&d?.channel===CHANNEL&&d.side==='page'&&d.type==='native-started'&&blobUrl&&!ui.audio.paused)ui.audio.pause()});
     window.addEventListener('popstate',()=>syncSite());window.addEventListener('hashchange',()=>syncSite());

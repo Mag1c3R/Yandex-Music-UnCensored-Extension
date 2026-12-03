@@ -139,6 +139,33 @@
       <a href="https://github.com/Hazzz895/FckCensor" target="_blank" rel="noopener noreferrer">Источник идеи ↗</a>
     </footer>
   </main>
+  <section id="restoredView" class="restored-view" aria-labelledby="rvTitle" hidden>
+    <div class="rv-head">
+      <button id="rvBack" class="rv-back" type="button" aria-label="Назад" title="Назад (Esc)">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h2 id="rvTitle">Восстановленные треки</h2>
+    </div>
+    <form id="rvForm" class="rv-search" role="search">
+      <label class="rv-field">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="4.8"/><path d="m12 12 4 4" stroke-linecap="round"/></svg>
+        <input id="rvInput" type="search" maxlength="160" placeholder="Трек, артист или ID" aria-label="Поиск в базе" autocomplete="off" spellcheck="false">
+      </label>
+    </form>
+    <p id="rvStatus" class="rv-status" role="status" aria-live="polite">Загрузка…</p>
+    <div id="rvList" class="rv-list"></div>
+    <div id="rvNow" class="rv-now" hidden>
+      <button id="rvNowToggle" class="rv-now-toggle" type="button" aria-label="Пауза"></button>
+      <div class="rv-now-info">
+        <p id="rvNowTitle" class="rv-now-title"></p>
+        <p id="rvNowStatus" class="rv-now-status" aria-live="polite"></p>
+      </div>
+      <button id="rvNowStop" class="rv-now-stop" type="button" aria-label="Остановить" title="Остановить">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2"/></svg>
+      </button>
+    </div>
+    <p class="rv-note">Звук играет во вкладке Яндекс Музыки. Треки из внешней базы не добавляются в каталог Яндекса.</p>
+  </section>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -57,22 +57,95 @@ async function run(msg){
 }
 $('enabled').addEventListener('change',()=>run({type:'toggle',enabled:$('enabled').checked}));
 $('refresh').addEventListener('click',()=>run({type:'refresh'}));
-$('open').addEventListener('click',async()=>{
-  if(opening||busy||!last.enabled)return;
-  opening=true;buttons();error();
-  try{
-    try{
-      const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
-      if(tab?.id!==undefined){
-        const res=await chrome.tabs.sendMessage(tab.id,{kind:'open-restored'});
-        if(res?.ok){window.close();return}
-      }
-    }catch{}
-    await chrome.tabs.create({url:'https://music.yandex.ru/'});
-    window.close();
-  }catch(e){error(e?.message||'Не удалось открыть Яндекс Музыку')}
-  finally{opening=false;buttons()}
+// «Восстановленные треки» — второй экран попапа: поиск по базе здесь, звук играет
+// во вкладке Яндекс Музыки (search.js там), а попап управляет им как мини-плеер.
+const rv={view:$('restoredView'),main:document.querySelector('main'),list:$('rvList'),input:$('rvInput'),status:$('rvStatus'),
+  now:$('rvNow'),nowTitle:$('rvNowTitle'),nowStatus:$('rvNowStatus'),nowToggle:$('rvNowToggle')};
+const ICON_PLAY='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.2v11.6L16 10z"/></svg>';
+const ICON_PAUSE='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 4h3v12h-3zM11.5 4h3v12h-3z"/></svg>';
+let rvSeq=0,rvDebounce=0,rvPoll=0,rvTab=null,rvState=null;
+const rvDuration=ms=>{const t=Math.floor(Number(ms)/1000);return Number.isFinite(t)&&t>0&&t<36000?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):''};
+function rvSlide(show){
+  const from=show?rv.main:rv.view,to=show?rv.view:rv.main;
+  if(show)rv.view.style.minHeight=rv.main.offsetHeight+'px';
+  from.hidden=true;to.hidden=false;
+  to.classList.remove('slide-in-right','slide-in-left');void to.offsetWidth;
+  to.classList.add(show?'slide-in-right':'slide-in-left');
+  clearInterval(rvPoll);
+  if(show){rvPoll=setInterval(()=>{if(rvTab!==null)rvAsk(rvTab).then(s=>{if(s)rvApply(s)})},800);rv.input.focus({preventScroll:true})}
+  else $('open').focus({preventScroll:true});
+}
+async function rvAsk(id,msg={kind:'restored-state'}){try{const s=await chrome.tabs.sendMessage(id,msg);return s&&s.ok?s:null}catch{return null}}
+async function rvFindTab(){
+  if(rvTab!==null){const s=await rvAsk(rvTab);if(s)return s}
+  rvTab=null;
+  const [active]=await chrome.tabs.query({active:true,currentWindow:true}).catch(()=>[]);
+  const order=active?.id!==undefined?[active.id]:[];
+  for(const t of await chrome.tabs.query({}).catch(()=>[]))if(t.id!==undefined&&!order.includes(t.id))order.push(t.id);
+  for(const id of order){const s=await rvAsk(id);if(s){rvTab=id;return s}}
+  return null;
+}
+function rvApply(s){
+  rvState=s&&s.id?s:null;rv.now.hidden=!rvState;
+  if(rvState){
+    rv.nowTitle.textContent=rvState.title||'Трек';
+    rv.nowStatus.textContent=rvState.error||rvState.loading?(rvState.status||''):rvState.playing?'Играет во вкладке Яндекс Музыки':'Пауза';
+    rv.nowStatus.classList.toggle('error',!!rvState.error);
+    rv.nowToggle.innerHTML=rvState.playing?ICON_PAUSE:ICON_PLAY;rv.nowToggle.setAttribute('aria-label',rvState.playing?'Пауза':'Воспроизвести');
+    rv.nowToggle.disabled=!!rvState.loading;
+  }
+  for(const b of rv.list.querySelectorAll('.rv-play')){
+    const on=!!rvState&&b.dataset.id===rvState.id,playing=on&&rvState.playing;
+    b.classList.toggle('active',on);b.innerHTML=playing?ICON_PAUSE:ICON_PLAY;b.setAttribute('aria-pressed',String(playing));
+  }
+}
+async function rvPlay(rec){
+  let s=await rvFindTab();
+  if(!s){rv.status.textContent='Открой вкладку Яндекс Музыки, чтобы слушать. Звук играет там.';rv.status.classList.add('error');return}
+  rv.status.classList.remove('error');
+  s=await rvAsk(rvTab,rvState&&rvState.id===rec.id?{kind:'restored-control',action:'toggle'}:{kind:'restored-play',record:rec});
+  if(s){rvApply(s);if(!s.id&&s.error&&s.status){rv.status.textContent=s.status;rv.status.classList.add('error')}}
+}
+function rvRender(rows){
+  rv.list.replaceChildren();
+  for(const item of rows){
+    if(!item||!/^\d{1,20}$/.test(String(item.id)))continue;
+    const rec={id:String(item.id),title:String(item.title||'Трек '+item.id).slice(0,160),
+      artists:String(Array.isArray(item.artists)?item.artists.join(', '):item.artists||'').slice(0,160)};
+    const row=document.createElement('div');row.className='rv-row';
+    const play=document.createElement('button');play.type='button';play.className='rv-play';play.dataset.id=rec.id;
+    play.innerHTML=ICON_PLAY;play.setAttribute('aria-label','Воспроизвести: '+rec.title);play.setAttribute('aria-pressed','false');
+    const text=document.createElement('div');text.className='rv-track';
+    const name=document.createElement('span');name.className='rv-name';name.textContent=rec.title;name.title=rec.title;
+    const artist=document.createElement('span');artist.className='rv-artist';artist.textContent=rec.artists||'Неизвестный исполнитель';artist.title=rec.artists;
+    text.append(name,artist);row.append(play,text);
+    const time=rvDuration(item.durationMs);if(time){const d=document.createElement('span');d.className='rv-time';d.textContent=time;row.append(d)}
+    play.addEventListener('click',()=>rvPlay(rec));
+    rv.list.append(row);
+  }
+  rvApply(rvState);
+}
+async function rvSearch(q){
+  q=String(q||'').trim().slice(0,160);const seq=++rvSeq;
+  rv.status.classList.remove('error');rv.status.textContent='Поиск в базе…';
+  let r;try{r=await chrome.runtime.sendMessage({type:'search',query:q})}catch(e){r={ok:false,error:e?.message}}
+  if(seq!==rvSeq)return;
+  if(!r?.ok||r.enabled===false){rv.list.replaceChildren();rv.status.classList.add('error');
+    rv.status.textContent=r?.enabled===false?'Антицензура выключена.':(r?.error||'База недоступна.');return}
+  const rows=Array.isArray(r.results)?r.results:[],total=Math.max(rows.length,Number(r.total)||0);
+  rvRender(rows);
+  rv.status.textContent=total?(total>rows.length?'Показано '+rows.length+' из '+formatCount(total):'Найдено: '+formatCount(total)):(q?'Ничего не найдено. Попробуй другое название или ID.':'База пуста. Нажми «Обновить» на главном экране.');
+}
+$('open').addEventListener('click',()=>{
+  if(busy||opening||!last.enabled)return;
+  error();rvSlide(true);rvSearch(rv.input.value);rvFindTab().then(rvApply);
 });
+$('rvBack').addEventListener('click',()=>rvSlide(false));
+$('rvForm').addEventListener('submit',e=>{e.preventDefault();clearTimeout(rvDebounce);rvSearch(rv.input.value)});
+rv.input.addEventListener('input',()=>{clearTimeout(rvDebounce);rvDebounce=setTimeout(()=>rvSearch(rv.input.value),250)});
+rv.nowToggle.addEventListener('click',async()=>{if(rvTab===null)return;const s=await rvAsk(rvTab,{kind:'restored-control',action:'toggle'});if(s)rvApply(s)});
+$('rvNowStop').addEventListener('click',async()=>{if(rvTab===null)return;const s=await rvAsk(rvTab,{kind:'restored-control',action:'stop'});if(s)rvApply(s)});
+rv.view.addEventListener('keydown',e=>{if(e.key==='Escape'&&!(e.target===rv.input&&rv.input.value)){e.preventDefault();rvSlide(false)}});
 
 // Atmosphere and stage preferences are independent of the catalog/anti-censor state.
 const modes={cover:'modeCover'};
