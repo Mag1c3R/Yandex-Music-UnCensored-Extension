@@ -1,0 +1,33 @@
+/* Atmosphere's native preset effects modify the existing album-cover element.
+   No fixed UI, duplicated image, visibility/layout changes or native controls. */
+html[data-fc-theme="on"][data-fc-stage-mode="pulse"] [data-fc-native-cover] {
+ box-shadow:0 10px 35px rgba(0,0,0,.26),0 0 calc(4px + 30px * var(--fc-native-energy,0)) rgba(var(--fc-accent-rgb,217,255,101),calc(.10 + .42 * var(--fc-native-energy,0)));
+}
+html[data-fc-theme="on"][data-fc-stage-mode="pulse"] img[data-fc-native-scale="on"] {
+ scale:calc(1 + .042 * var(--fc-native-energy,0));
+}
+html[data-fc-theme="on"][data-fc-stage-mode="orbit"] [data-fc-native-cover] {
+ border-radius:50%!important;
+ box-shadow:0 0 0 1px rgba(var(--fc-accent-rgb,217,255,101),.52),0 0 calc(5px + 33px * var(--fc-native-energy,0)) rgba(var(--fc-accent-rgb,217,255,101),calc(.18 + .52 * var(--fc-native-energy,0)));
+}
+/* Local, inert Canvas uses the existing wrapper's positioning context only.
+   Its size is measured and collisions checked before attaching. */
+[data-fc-owned="native-spectrum"] {display:none;pointer-events:none!important;}
+html[data-fc-theme="on"]:is([data-fc-stage-mode="pulse"],[data-fc-stage-mode="orbit"]) [data-fc-owned="native-spectrum"] {
+ display:block;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1;pointer-events:none!important;user-select:none;max-width:none;max-height:none;object-fit:contain;contain:strict;
+}
+/* Owned positioning marker is set only on a verified static simple artwork
+   wrapper. Relative positioning does not take it out of native document flow. */
+html[data-fc-theme="on"]:is([data-fc-stage-mode="pulse"],[data-fc-stage-mode="orbit"]) [data-fc-native-ring-host="on"] {position:relative!important;}
+/* Existing track title (not artist, navigation or labels) reacts to genuine
+   fresh energy, uniformly on fullscreen and My Wave. */
+html[data-fc-theme="on"]:is([data-fc-stage-mode="pulse"],[data-fc-stage-mode="orbit"]) :is([class*="FullscreenPlayerDesktopContent_title__"],[class*="VibePlayerbarTimecodeContent_trackName__"],[class*="VibePlayerbarTrackName_trackNameText__"],[class*="VibePlayerbarMeta_trackNameText__"]) {
+ text-shadow:0 0 calc(2px + 12px * var(--fc-native-energy,0)) rgba(var(--fc-accent-rgb,217,255,101),calc(.65 * var(--fc-native-energy,0)));
+}
+@media (prefers-reduced-motion:reduce) {
+ html[data-fc-theme="on"] [data-fc-native-scale="on"]{scale:none!important;}
+ html[data-fc-theme="on"] [data-fc-owned="native-spectrum"]{display:none!important;}
+}
+@media (max-width:799px),(max-height:459px),(forced-colors:active) {
+ html[data-fc-theme="on"] [data-fc-owned="native-spectrum"]{display:none!important;}
+}

@@ -1,0 +1,481 @@
+/* Atmosphere — independently designed, optional artwork-reactive music surfaces.
+   The controller supplies vetted artwork and colors, plus a bounded preset intensity. */
+html[data-fc-theme="on"] {
+  color-scheme: dark;
+  --fc-ui-accent: var(--fc-accent, #d9ff65);
+  /* Cover is the default: actual album artwork, not just its extracted color. */
+  --fc-art-wallpaper-filter: blur(23px) saturate(1.20);
+  --fc-cover-inset: 0;
+  --fc-cover-filter: blur(24px) saturate(1.16);
+  --fc-cover-opacity: calc(.69 + var(--fc-stage-intensity, .65) * .22);
+  --fc-backdrop:
+    radial-gradient(ellipse at 75% 4%, rgba(var(--fc-accent-rgb, 217, 255, 101), calc(.25 + var(--fc-native-energy, 0) * .12)), transparent 58%),
+    radial-gradient(ellipse at 5% 85%, rgba(80, 95, 143, .16), transparent 58%),
+    #11141b;
+  --fc-scrim:
+    linear-gradient(90deg, rgba(7, 9, 14, .80), rgba(7, 9, 14, .20) 70%),
+    linear-gradient(180deg, rgba(7, 9, 14, .42), rgba(7, 9, 14, .22) 50%, rgba(7, 9, 14, .87));
+  --fc-ui-accent: color-mix(in srgb, var(--fc-accent, #d9ff65) 72%, #fff);
+  --fc-glass: rgba(12, 14, 19, .47);
+  --fc-glass-dense: rgba(15, 17, 23, .79);
+  --fc-glass-border: rgba(238, 240, 250, .1);
+  --ym-layout-background-color: transparent;
+  background-color: #090b10 !important;
+}
+
+/* Mode selects artwork blur/tone and local audio-driven native accents. */
+html[data-fc-theme="on"][data-fc-stage-mode="pulse"] {
+  --fc-art-wallpaper-filter: blur(29px) saturate(1.22);
+  --fc-cover-inset: -26px;
+  --fc-cover-filter: blur(30px) saturate(1.19);
+  --fc-cover-opacity: calc(.64 + var(--fc-stage-intensity, .65) * .24);
+  --fc-backdrop:
+    radial-gradient(ellipse at 65% 38%, rgba(var(--fc-accent-rgb, 217, 255, 101), calc(.33 + var(--fc-native-energy, 0) * .14)), transparent 64%),
+    radial-gradient(ellipse at 88% 100%, rgba(var(--fc-accent-rgb, 217, 255, 101), .13), transparent 45%),
+    #0d1117;
+}
+
+html[data-fc-theme="on"][data-fc-stage-mode="orbit"] {
+  --fc-art-wallpaper-filter: blur(35px) saturate(1.23);
+  --fc-cover-inset: -58px;
+  --fc-cover-filter: blur(38px) saturate(1.24);
+  --fc-cover-opacity: calc(.57 + var(--fc-stage-intensity, .65) * .24);
+  --fc-backdrop:
+    radial-gradient(ellipse at 70% 14%, rgba(var(--fc-accent-rgb, 217, 255, 101), calc(.25 + var(--fc-native-energy, 0) * .18)), transparent 57%),
+    radial-gradient(ellipse at 33% 86%, rgba(var(--fc-accent-rgb, 217, 255, 101), .2), transparent 46%),
+    radial-gradient(ellipse at 80% 75%, rgba(91, 67, 167, .22), transparent 50%),
+    #090b11;
+  --fc-scrim:
+    linear-gradient(90deg, rgba(7, 9, 14, .62), transparent 75%),
+    linear-gradient(180deg, rgba(7, 9, 14, .27), rgba(7, 9, 14, .08) 47%, rgba(7, 9, 14, .9));
+}
+
+html[data-fc-theme="on"] body {
+  isolation: isolate;
+  background-color: transparent !important;
+}
+
+/* The controller mounts this background as a direct body child.
+   It never receives input and is the only layer with an image filter. */
+html[data-fc-theme="on"] #fc-atmosphere[data-fc-owned="atmosphere"] {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--fc-backdrop);
+}
+
+html[data-fc-theme="on"] #fc-atmosphere[data-fc-owned="atmosphere"]::before {
+  content: "";
+  position: absolute;
+  inset: var(--fc-cover-inset);
+  /* A small trusted original remains visible if the larger CDN rendition fails. */
+  background-image: var(--fc-cover, none), var(--fc-cover-fallback, none);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+  filter: var(--fc-cover-filter);
+  opacity: var(--fc-cover-opacity);
+}
+
+html[data-fc-theme="on"] #fc-atmosphere[data-fc-owned="atmosphere"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fc-scrim);
+}
+
+/* Restrict overrides to known shell roots: no layout, scrolling, hit-target,
+   illustration, or track-cover geometry changes. */
+html[data-fc-theme="on"] :is(
+  #__next,
+  [class*="CommonLayout_root__"],
+  [class*="DefaultLayout_root__"],
+  [class*="DefaultLayout_rootNewVibe__"],
+  [class*="Content_root__"],
+  [class*="Content_main__"],
+  [class*="SearchPage_root__"]
+) {
+  --ym-layout-background-color: transparent;
+  --ym-controls-color-primary-default-enabled: var(--fc-ui-accent);
+  --ym-controls-color-primary-default-hovered: color-mix(in srgb, var(--fc-ui-accent) 87%, #fff);
+  --ym-controls-color-primary-default-pressed: color-mix(in srgb, var(--fc-ui-accent) 90%, #000);
+  --ym-controls-color-primary-default-focused_stroke: var(--fc-ui-accent);
+  --ym-controls-color-primary-on_default-enabled: #11141b;
+  background-color: transparent !important;
+}
+
+/* Native desktop My Wave: paint its actual layout surface, not a negative-z
+   layer beneath opaque native gradients. A neutral wallpaper also exists while
+   the current art is loading/unavailable. No change to native geometry. */
+@media (forced-colors: none) {
+  html[data-fc-theme="on"] [data-fc-wave-shell="on"] {
+    --fc-wave-scrim:
+      linear-gradient(90deg, rgba(9, 11, 16, .51), rgba(9, 11, 16, .57) 28%, rgba(9, 11, 16, .42) 48%, rgba(9, 11, 16, calc(.35 - var(--fc-stage-intensity, .65) * .19)) 77%, rgba(9, 11, 16, .29)),
+      linear-gradient(180deg, rgba(7, 9, 14, .26), transparent 36%, transparent 57%, rgba(7, 9, 14, .44));
+    background-color: #10141a !important;
+    background-image:
+      radial-gradient(ellipse at 74% 40%, #232a31, transparent 70%),
+      linear-gradient(120deg, #0b0e13, #151b22) !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    background-size: cover !important;
+  }
+  html[data-fc-theme="on"][data-fc-stage-mode="pulse"] [data-fc-wave-shell="on"] {
+    --fc-wave-scrim:
+      radial-gradient(ellipse at 74% 38%, rgba(var(--fc-accent-rgb, 217, 255, 101), calc(.06 + var(--fc-native-energy, 0) * .16)), transparent 60%),
+      linear-gradient(90deg, rgba(9, 11, 16, .57), rgba(9, 11, 16, .54) 35%, rgba(9, 11, 16, .26) 76%, rgba(9, 11, 16, .34)),
+      linear-gradient(180deg, rgba(7, 9, 14, .31), transparent 40%, rgba(7, 9, 14, .45));
+  }
+  html[data-fc-theme="on"][data-fc-stage-mode="orbit"] [data-fc-wave-shell="on"] {
+    --fc-wave-scrim:
+      radial-gradient(ellipse at 75% 45%, rgba(var(--fc-accent-rgb, 217, 255, 101), calc(.10 + var(--fc-native-energy, 0) * .18)), transparent 54%),
+      linear-gradient(95deg, rgba(9, 11, 16, .61), rgba(9, 11, 16, .57) 37%, rgba(9, 11, 16, .31) 78%, rgba(9, 11, 16, .45)),
+      linear-gradient(180deg, rgba(7, 9, 14, .28), transparent 36%, rgba(7, 9, 14, .49));
+  }
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-wave-shell="on"] {
+    background-image: var(--fc-wave-scrim), var(--fc-cover, none), var(--fc-cover-fallback, none) !important;
+  }
+  /* The direct wallpaper above is the fail-safe. Only a verified native
+     surface with an unused ::before and matching positioning context earns
+     the optional, clipped background-only blur. It paints below native UI. */
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-wave-shell="on"][data-fc-art-blur="on"] {
+    isolation: isolate;
+  }
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-wave-shell="on"][data-fc-art-blur="on"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    clip-path: inset(0);
+    background-color: #10141a;
+    background-image: var(--fc-wave-scrim), var(--fc-cover, none), var(--fc-cover-fallback, none);
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    filter: var(--fc-art-wallpaper-filter);
+  }
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-wave-shell="on"][data-fc-art-blur="on"][data-fc-art-blur-position="fixed"]::before {
+    position: fixed;
+  }
+  /* Readability comes from targeted contrast, not an excessively dark wall. */
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-wave="on"] :is(
+    [class*="VibePage_entityMetaBody__"],
+    [class*="VibePlayerbarTimecodeContent_trackName__"],
+    [class*="VibePlayerbarTrackName_trackNameText__"],
+    [class*="VibePlayerbarMeta_trackNameText__"],
+    [class*="VibePlayerbarMeta_author"]
+  ) { text-shadow: 0 1px 5px rgba(0,0,0,.7); }
+
+  /* Suppress the native layout color stops even without a validated cover.
+     This is restricted to the known, marked My Wave shell and its root. */
+  html[data-fc-theme="on"] [data-fc-wave-shell="on"],
+  html[data-fc-theme="on"] [data-fc-wave="on"] {
+    --vibe-gradient-stop-0: transparent !important;
+    --vibe-gradient-stop-1: transparent !important;
+    --vibe-gradient-stop-2: transparent !important;
+    --vibe-gradient-stop-3: transparent !important;
+    --vibe-gradient-stop-4: transparent !important;
+    --vibe-gradient-stop-5: transparent !important;
+    --vibe-gradient-stop-6: transparent !important;
+    --vibe-gradient-stop-7: transparent !important;
+    --vibe-gradient-stop-8: transparent !important;
+    --vibe-gradient-stop-9: transparent !important;
+    --vibe-gradient-stop-10: transparent !important;
+    --vibe-gradient-stop-11: transparent !important;
+    --vibe-gradient-stop-12: transparent !important;
+    --vibe-gradient-stop-13: transparent !important;
+    --vibe-gradient-stop-14: transparent !important;
+    --vibe-gradient-stop-15: transparent !important;
+    --vibe-gradient-stop-16: transparent !important;
+    --vibe-gradient-stop-17: transparent !important;
+    --vibe-gradient-stop-18: transparent !important;
+    --vibe-gradient-stop-19: transparent !important;
+    --vibe-gradient-stop-20: transparent !important;
+  }
+
+  /* The known intervening layout roots must not obscure the shell wallpaper.
+     Do not suppress arbitrary content-card backgrounds, artist portraits,
+     overlays, controls, navigation, or layout/stacking properties. */
+  html[data-fc-theme="on"] [data-fc-wave-shell="on"] :is(
+    [data-fc-wave="on"],
+    [class*="MainPage_root__"],
+    [class*="MainPage_content__"],
+    [class*="MainPage_vibeWidgetContainer__"],
+    [class*="MainPage_vibe__"],
+    [class*="CommonLayout_content__"],
+    [class*="VibePage_content__"]
+  ):not([data-fc-wave-shell="on"]) {
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+}
+
+/* Native fullscreen: apply the wallpaper to Yandex's existing desktop modal.
+   Optional verified blur is a background-only pseudo-element, not a player.
+   Native poster, progress, controls and split-layout remain untouched here. */
+@media (forced-colors: none) {
+  html[data-fc-theme="on"] [data-fc-fullscreen="on"] {
+    --ym-controls-color-primary-default-enabled: var(--fc-ui-accent);
+    --ym-controls-color-primary-default-focused_stroke: var(--fc-ui-accent);
+    --fc-fullscreen-scrim:
+      radial-gradient(ellipse at 41% 41%, rgba(7, 9, 14, calc(.34 - var(--fc-stage-intensity, .65) * .15)), rgba(7, 9, 14, .53) 85%),
+      linear-gradient(180deg, rgba(7, 9, 14, .18), transparent 40%, rgba(7, 9, 14, .43));
+  }
+  html[data-fc-theme="on"][data-fc-stage-mode="pulse"] [data-fc-fullscreen="on"] {
+    --fc-fullscreen-scrim:
+      radial-gradient(ellipse at 38% 42%, rgba(var(--fc-accent-rgb, 217, 255, 101), calc(.07 + var(--fc-native-energy, 0) * .12)), transparent 58%),
+      linear-gradient(120deg, rgba(7, 9, 14, .51), rgba(7, 9, 14, calc(.50 - var(--fc-stage-intensity, .65) * .13)) 42%, rgba(7, 9, 14, .66));
+  }
+  html[data-fc-theme="on"][data-fc-stage-mode="orbit"] [data-fc-fullscreen="on"] {
+    --fc-fullscreen-scrim:
+      radial-gradient(ellipse at 36% 43%, rgba(var(--fc-accent-rgb, 217, 255, 101), calc(.15 + var(--fc-native-energy, 0) * .16)), transparent 52%),
+      linear-gradient(110deg, rgba(7, 9, 14, .55), rgba(7, 9, 14, calc(.55 - var(--fc-stage-intensity, .65) * .16)) 40%, rgba(7, 9, 14, .70));
+  }
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"] {
+    background-color: #090b12 !important;
+    background-image: var(--fc-fullscreen-scrim), var(--fc-cover, none), var(--fc-cover-fallback, none) !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    background-size: cover !important;
+  }
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"][data-fc-art-blur="on"] {
+    isolation: isolate;
+  }
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"][data-fc-art-blur="on"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    clip-path: inset(0);
+    background-color: #090b12;
+    background-image: var(--fc-fullscreen-scrim), var(--fc-cover, none), var(--fc-cover-fallback, none);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: cover;
+    filter: var(--fc-art-wallpaper-filter);
+  }
+
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"][data-fc-art-blur="on"][data-fc-art-blur-position="fixed"]::before {
+    position: fixed;
+  }
+
+  /* Keep the native lyrics engine, current-line timings, scrolling and split
+     state. Only update typography/fades; no lyric is added or repositioned. */
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"] [class*="FullscreenPlayerDesktopContent_title__"] {
+    color: #fff !important;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .9);
+  }
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"] [class*="FullscreenPlayerDesktopContent_artists__"] {
+    color: rgba(245, 246, 254, .82) !important;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, .8);
+  }
+  /* Native fades paint a rectangular color over the dynamic wallpaper. Fade
+     the lyric glyphs instead, preserving the existing scroller and timings. */
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"] [class*="SyncLyrics_content__"]::before,
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"] [class*="SyncLyrics_content__"]::after {
+    background: transparent !important;
+  }
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"] [class*="SyncLyricsScroller_root__"] {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 88%, transparent 100%);
+  }
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"] [class*="SyncLyricsLine_root__"] {
+    color: #f1f3fc !important;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, .72);
+  }
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"] [class*="SyncLyricsScroller_line_active__"] [class*="SyncLyricsLine_root__"],
+  html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-fullscreen="on"] [class*="SyncLyricsScroller_line_active__"][class*="SyncLyricsLine_root__"] {
+    color: #fff !important;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .8), 0 0 26px rgba(var(--fc-accent-rgb, 217, 255, 101), .36);
+  }
+}
+
+/* Native navigation and playback keep their original positioning and controls.
+   Translucent colors provide depth without adding separate backdrop filters. */
+html[data-fc-theme="on"] :is(
+  [class*="DefaultLayout_navbar__"],
+  [class*="NavbarDesktop_root__"]
+) {
+  background-color: var(--fc-glass) !important;
+  border-color: var(--fc-glass-border) !important;
+}
+
+/* Keep the actual native navigation readable, with album color visible through
+   the existing glass surface. No new sidebar or navigation controls. */
+html[data-fc-theme="on"][data-fc-has-cover="on"] [data-fc-wave-shell="on"] :is([class*="DefaultLayout_navbar__"], [class*="NavbarDesktop_root__"]) {
+  background-color: rgba(11, 13, 18, .43) !important;
+  border-color: rgba(250,250,255,.13) !important;
+  text-shadow: 0 1px 3px rgba(0,0,0,.6);
+}
+
+html[data-fc-theme="on"] :is(
+  [data-test-id="PLAYERBAR_DESKTOP"],
+  [class*="PlayerBarDesktop_root__"],
+  [class*="PlayerBarDesktopWithBackgroundProgressBar_player__"]
+) {
+  --ym-controls-color-primary-default-enabled: var(--fc-ui-accent);
+  --ym-controls-color-primary-default-focused_stroke: var(--fc-ui-accent);
+  background-color: var(--fc-glass-dense) !important;
+  border-color: var(--fc-glass-border) !important;
+}
+
+/* Subtle, non-layout-changing feedback. Disabled native tracks stay disabled. */
+html[data-fc-theme="on"] [class*="CommonTrack_root__"]:not([class*="CommonTrack_root_disabled__"]):hover {
+  background-color: rgba(var(--fc-accent-rgb, 217, 255, 101), .08) !important;
+}
+
+html[data-fc-theme="on"] [class*="CommonTrack_root_current__"]:not([class*="CommonTrack_root_disabled__"]) {
+  background-color: rgba(var(--fc-accent-rgb, 217, 255, 101), .13) !important;
+}
+
+/* No recurring animation or expensive animated blur. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-fc-theme="on"] #fc-atmosphere[data-fc-owned="atmosphere"],
+  html[data-fc-theme="on"] #fc-atmosphere[data-fc-owned="atmosphere"]::before,
+  html[data-fc-theme="on"] #fc-atmosphere[data-fc-owned="atmosphere"]::after {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Respect native system rendering in forced-colors accessibility mode. */
+@media (forced-colors: active) {
+  html[data-fc-theme="on"] {
+    background-color: Canvas !important;
+  }
+  html[data-fc-theme="on"] #fc-atmosphere[data-fc-owned="atmosphere"] {
+    background: Canvas;
+  }
+  html[data-fc-theme="on"] #fc-atmosphere[data-fc-owned="atmosphere"]::before,
+  html[data-fc-theme="on"] #fc-atmosphere[data-fc-owned="atmosphere"]::after {
+    content: none;
+  }
+}
+
+/* Atmosphere corner polish: only border radii on known rectangular native
+   surfaces, not global box styles. Yandex's radius tokens are also used in
+   dimensions/gaps, so leaving them alone preserves native layout exactly. */
+@media (min-width: 800px) {
+  html[data-fc-theme="on"] {
+    --fc-corner-large: 26px;
+    --fc-corner-panel: 22px;
+    --fc-corner-widget: 20px;
+    --fc-corner-card: 16px;
+    --fc-corner-art: 14px;
+    --fc-corner-control: 12px;
+    --fc-corner-small: 9px;
+  }
+  /* Match the photographed desktop navigation wrappers and content surface,
+     not the full viewport background or the fullscreen player root. */
+  html[data-fc-theme="on"] :is(
+    [class*="CommonLayout_desktopNavbarContainer__"],
+    [class*="DefaultLayout_navbar__"],
+    [class*="NavbarDesktop_root__"],
+    [class*="CommonLayout_content__"]
+  ),
+  html[data-fc-theme="on"] [class*="CommonLayout_desktopNavbarContainer__"] [class*="Navbar_root__"] {
+    border-radius: var(--fc-corner-panel) !important;
+  }
+  /* Named desktop player surfaces and download/account panels only. Native
+     circular play/skip and pill progress controls keep their own radii. */
+  html[data-fc-theme="on"] :is(
+    [class*="CommonLayout_compositePlayerBar__"],
+    [data-test-id="PLAYERBAR_DESKTOP"],
+    [class*="PlayerBarDesktop_root__"],
+    [class*="PlayerBarDesktopWithBackgroundProgressBar_root__"],
+    [class*="PlayerBarDesktopWithBackgroundProgressBar_playerBar__"],
+    [class*="PlayerBarDesktopWithBackgroundProgressBar_player__"],
+    [class*="BarBelow_root__"],
+    [class*="NavbarDesktopAnimatedDownloadBarEnlarged_root__"],
+    [class*="NavbarDesktopAnimatedDownloadBarMinimized_root__"],
+    [class*="NavbarDesktopPlusBar_root__"],
+    [class*="NavbarDesktopUnauthorizedBar_root__"],
+    [class*="UserProfile_dialog_desktop__"],
+    [class*="WordsCard_root__"]
+  ):not([class*="_round__"]):not([class*="_circle__"]):not([class*="PlayerBarDesktopWithBackgroundProgressBar_root_interactive__"]):not([class*="BarBelow_root_productWithoutRecommendation__"]) {
+    border-radius: var(--fc-corner-widget) !important;
+  }
+  html[data-fc-theme="on"] :is([class*="MainCardDesktop_root__"], [class*="ExternalStreamingCard_root__"], [class*="BarBelow_root_productWithoutRecommendation__"]) {
+    border-radius: var(--fc-corner-large) !important;
+  }
+  /* Cards and rectangular album art. Do not select generic img/svg nodes,
+     avatar/artist art, wheel icons, or controls using a round variant. */
+  html[data-fc-theme="on"] :is(
+    [class*="HorizontalCardContainer_root__"],
+    [class*="EntityCard_root__"],
+    [class*="NewReleaseCard_paperLink__"]
+  ):not([class*="_round__"]):not([class*="_circle__"]) {
+    border-radius: var(--fc-corner-card) !important;
+  }
+  html[data-fc-theme="on"] :is(
+    [class*="AlbumCard_image__"],
+    [class*="AlbumCard_cover__"],
+    [class*="AlbumCover_cover__"],
+    [class*="MixCard_cover__"],
+    [class*="MixesGridMixCard_cover__"],
+    [class*="NewReleaseCard_image__"],
+    [class*="ConcertCardWithImage_cover__"],
+    [class*="VibeCardView_cover_square__"]
+  ):not([class*="_round__"]):not([class*="_circle__"]):not([data-fc-native-cover]),
+  html[data-fc-theme="on"] [class*="CommonTrack_root__"] :is([class*="PlayButtonWithCover_cover__"], [class*="PlayButtonWithCover_coverImage__"]):not([class*="VibeSmallView_root_radius_round__"] [class*="PlayButtonWithCover_cover__"]):not([class*="VibeSmallView_root_radius_round__"] [class*="PlayButtonWithCover_coverImage__"]):not([class*="_round__"]):not([class*="_circle__"]):not([data-fc-native-cover]) {
+    border-radius: var(--fc-corner-art) !important;
+  }
+  /* Round the existing current artwork in Cover/Pulse only. Orbit's native
+     50% circle and its local spectrum still take precedence. */
+  html[data-fc-theme="on"]:not([data-fc-stage-mode="orbit"]) :is(
+    [class*="VibePage_albumCover__"],
+    [class*="AlbumCover_cover__"],
+    [data-test-id="VIBE_ALBUM_COVER"],
+    [data-testid="VIBE_ALBUM_COVER"],
+    [data-fc-native-cover="compact"]
+  ):not([class*="_round__"]):not([class*="_circle__"]) {
+    border-radius: var(--fc-corner-art) !important;
+  }
+  html[data-fc-theme="on"]:not([data-fc-stage-mode="orbit"]) :is(
+    [class*="FullscreenPlayerDesktopPoster_root__"],
+    [class*="FullscreenPlayerDesktopPoster_cover__"],
+    [data-fc-native-cover="large"]
+  ) {
+    border-radius: var(--fc-corner-widget) !important;
+  }
+  /* Existing rectangular row controls, non-pill actions and text inputs. */
+  html[data-fc-theme="on"] :is(
+    [class*="CommonTrack_root__"],
+    [class*="ArtistsMenu_menuItem__"],
+    [class*="VibeContextButton_menuItem__"],
+    [class*="EditContentModal_input__"],
+    [class*="WordsCardPopoverDesktop_actionItem__"]
+  ):not([class*="_round__"]):not([class*="_circle__"]) {
+    border-radius: var(--fc-corner-control) !important;
+  }
+  html[data-fc-theme="on"] :is(
+    [class*="MainPageEntryPointButton_imageContainer__"],
+    [class*="ContinueListenTrack_cover__"]
+  ):not([class*="_round__"]):not([class*="_circle__"]) {
+    border-radius: var(--fc-corner-small) !important;
+  }
+  /* Only identified desktop dialog/menu CONTENT surfaces, never the outer
+     fullscreen/modal backdrop itself. */
+  html[data-fc-theme="on"] :is(
+    [class*="ArtistsMenu_root__"],
+    [class*="AboutAppModal_modalContent__"],
+    [class*="ArtistAboutModal_modalContent__"],
+    [class*="TrackModal_modalContent__"],
+    [class*="EditContentModal_modalContent__"],
+    [class*="TrackLyricsModal_content__"],
+    [class*="TrackAboutModalDesktop_content__"],
+    [class*="VibeSettingsModal_modalContent__"],
+    [class*="TrailerModal_modalContent__"],
+    [class*="QualitySettingsModal_modalContent__"],
+    [class*="NavbarDesktop_bestRecommendationsModalContent__"],
+    [class*="WordsCard_popoverContent__"],
+    [class*="ContextMenuAddTracksToPlaylistItem_playlistList__"],
+    [class*="ContextMenuPlaylistsList_listPlaylist__"]
+  ) {
+    border-radius: var(--fc-corner-widget) !important;
+  }
+}

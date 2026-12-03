@@ -1,0 +1,8 @@
+/* Existing My Wave decorative layers only. Opacity preserves their native
+   layout and hit-target geometry; the controller rejects interactive content.
+   No image duplication, added scene, fixed backdrop or control overrides. */
+@media (forced-colors: none) {
+ html[data-fc-theme="on"] :is([data-fc-wave="on"], [data-fc-wave-shell="on"]) [data-fc-wave-decoration="hidden"] {
+  opacity:0!important;
+ }
+}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <title>Автообновление — Yandex-Music-UnCensored</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="update.css">
+</head>
+<body>
+  <main>
+    <header>
+      <img src="icons/icon48.png" alt="" width="40" height="40">
+      <div>
+        <h1>Автообновление</h1>
+        <p class="muted">Yandex-Music-UnCensored · <span id="versions">версия —</span></p>
+      </div>
+    </header>
+
+    <section id="stateBox" class="card" data-state="loading">
+      <h2 id="stateTitle">Проверяем…</h2>
+      <p id="stateText" class="muted"></p>
+      <div class="actions">
+        <button id="primary" type="button" hidden></button>
+        <button id="secondary" type="button" class="ghost" hidden></button>
+      </div>
+      <p id="result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card">
+      <h2>Как это работает</h2>
+      <ol>
+        <li>Нажмите «Выбрать папку расширения» и укажите ту же папку, которую выбирали в «Загрузить распакованное». Её путь виден на странице <code>chrome://extensions</code> в карточке расширения.</li>
+        <li>Браузер спросит, можно ли расширению менять файлы в этой папке. Разрешите. Если будет вариант «Разрешать всегда», выберите его.</li>
+        <li>Раз в час расширение проверяет GitHub. Новую версию оно скачает в эту папку и перезапустится само.</li>
+      </ol>
+      <p class="muted">Если после перезапуска браузера разрешение сбросится, на значке появится <b>NEW</b>, а во всплывающем окне кнопка «Обновить». Достаточно нажать её и подтвердить доступ.</p>
+      <p class="muted">Файлы берутся только из релизов <a href="https://github.com/Mag1c3R/Yandex-Music-UnCensored-Extension/releases" target="_blank" rel="noopener noreferrer">Mag1c3R/Yandex-Music-UnCensored-Extension</a>, каждый сверяется с хешем из GitHub.</p>
+    </section>
+  </main>
+  <script src="selfupdate.js"></script>
+  <script src="update.js"></script>
+</body>
+</html>

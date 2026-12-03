@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <title>Yandex-Music-UnCensored</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header>
+      <img class="mark" src="icons/icon48.png" alt="">
+      <h1 aria-label="Yandex-Music-UnCensored"><span class="brand-prefix">Yandex-Music-</span><span class="brand-main">UnCensored</span></h1>
+      <span class="version" id="headVersion">—</span>
+    </header>
+
+    <section class="control" aria-labelledby="control-title">
+      <div>
+        <h2 id="control-title">Антицензура</h2>
+        <div id="statusIndicator" class="status" data-state="loading">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="state" role="status" aria-live="polite">Загрузка…</span>
+        </div>
+      </div>
+      <label class="switch" title="Включить или выключить антицензуру">
+        <input id="enabled" type="checkbox" role="switch" aria-label="Антицензура" disabled>
+        <span class="track" aria-hidden="true"></span>
+      </label>
+    </section>
+
+    <section class="theme-panel" aria-labelledby="theme-title">
+      <div class="control theme-control">
+        <div>
+          <h2 id="theme-title">Атмосфера</h2>
+          <p id="themeCaption" class="theme-caption" aria-live="polite">Обложка трека → фон всей страницы</p>
+          <div id="themeStatusIndicator" class="status theme-status" data-state="loading">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="themeState" role="status" aria-live="polite">Загрузка…</span>
+          </div>
+        </div>
+        <label class="switch" title="Включить или выключить тему из обложки">
+          <input id="themeEnabled" type="checkbox" role="switch" aria-label="Атмосфера" aria-describedby="themeCaption" disabled>
+          <span class="track" aria-hidden="true"></span>
+        </label>
+      </div>
+      <div class="stage-controls">
+        <div class="mode-grid" role="group" aria-label="Режим оформления штатного плеера">
+          <button id="modeCover" class="mode" type="button" aria-pressed="true" disabled>
+            <span class="mode-art mode-art-cover" aria-hidden="true"><i></i></span>
+            <span>Обложка</span>
+          </button>
+          <button id="modePulse" class="mode" type="button" aria-pressed="false" disabled>
+            <span class="mode-art mode-art-pulse" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <span>Пульс</span>
+          </button>
+          <button id="modeOrbit" class="mode" type="button" aria-pressed="false" disabled>
+            <span class="mode-art mode-art-orbit" aria-hidden="true"><i></i></span>
+            <span>Орбита</span>
+          </button>
+        </div>
+        <div class="stage-tools">
+          <details class="stage-tuning">
+          <summary>Настроить эффекты</summary>
+          <label class="slider-label" for="stageIntensity">Интенсивность <output id="intensityValue" for="stageIntensity">65%</output></label>
+          <input id="stageIntensity" type="range" min="0" max="100" step="1" value="65" disabled>
+          <label class="particles-label"><input id="stageParticles" type="checkbox" disabled> Частицы</label>
+          </details>
+          <button id="waveDiagnostics" type="button" class="diagnostics-button" title="Проверить определение обложки и фона" aria-describedby="themeCaption" disabled>Диагностика фона</button>
+        </div>
+        <p id="diagnosticsState" class="diagnostics-state" role="status" hidden></p>
+        <textarea id="diagnosticReport" class="diagnostic-report" readonly aria-label="Локальный отчёт диагностики фона" spellcheck="false" rows="5" hidden></textarea>
+        <div class="stage-actions">
+          <button id="stageCapture" type="button" class="stage-capture" aria-pressed="false" aria-describedby="captureNotice" disabled>Подключить звук</button>
+        </div>
+        <p id="captureNotice" class="capture-notice">Звук вкладки, без записи. Эффекты — в «Моей волне» и полноэкранном режиме Яндекса.</p>
+        <p id="stageHint" class="stage-hint" role="status" aria-live="polite">Проверяем вкладку…</p>
+        <p id="stageError" class="error stage-error" role="status" hidden></p>
+      </div>
+    </section>
+
+    <section class="catalog" aria-label="База треков">
+      <div class="numbers">
+        <div class="metric">
+          <strong id="count">—</strong>
+          <span>Записей в базе</span>
+        </div>
+        <div class="metric">
+          <strong id="restored">—</strong>
+          <span>Локальных треков</span>
+        </div>
+      </div>
+      <div class="updated">
+        <span>Обновлено</span>
+        <time id="updated">—</time>
+      </div>
+      <div class="own-data" aria-label="Собственная база">
+        <div class="own-data-row">
+          <a href="https://github.com/Iakovyt/Yandex-Music-UnCensored-Data" target="_blank" rel="noopener noreferrer" title="Yandex-Music-UnCensored-Data">Наша база ↗</a>
+          <span id="ownVersion">—</span>
+        </div>
+        <div class="own-data-row own-data-counts">
+          <span>Индекс: <strong id="ownIndex">—</strong> ID</span>
+          <span>Свои аудио: <strong id="ownAudio">—</strong></span>
+        </div>
+        <p id="ownStatus" class="own-data-status" role="status">База ещё не проверена</p>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button id="open" class="primary" type="button" disabled>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="4.8"/><path d="m12 12 4 4" stroke-linecap="round"/></svg>
+        <span>Восстановленные треки</span>
+      </button>
+      <button id="refresh" class="secondary" type="button" disabled>
+        <svg class="refresh-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 7a6 6 0 0 0-10-2.2L3.5 7m0-4v4h4m-3 6a6 6 0 0 0 10 2.2l2-2.2m0 4v-4h-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Обновить
+      </button>
+    </div>
+    <p id="error" class="error" role="status" hidden></p>
+
+    <p class="notice">Локальная база не меняет каталог Яндекса и не заменяет Плюс. Используй записи с необходимыми правами.</p>
+    <section id="updateBanner" class="update-banner" role="status" hidden>
+      <p id="updateText"></p>
+      <button id="updateNow" type="button">Обновить</button>
+      <a id="updateLink" href="https://github.com/Mag1c3R/Yandex-Music-UnCensored-Extension/releases/latest" target="_blank" rel="noopener noreferrer">Открыть релиз ↗</a>
+    </section>
+    <div class="update-line">
+      <span id="updateVersion">Версия —</span>
+      <button id="updateCheck" type="button">Проверить обновления</button>
+    </div>
+    <div class="update-line">
+      <span id="autoState">Автообновление: —</span>
+      <button id="autoSetup" type="button">Настроить</button>
+    </div>
+    <footer>
+      <a href="https://music.yandex.ru/" target="_blank" rel="noopener noreferrer">Яндекс Музыка ↗</a>
+      <a href="https://github.com/Iakovyt/Yandex-Music-UnCensored" target="_blank" rel="noopener noreferrer">Автор: Iakovyt ↗</a>
+      <a href="https://github.com/Hazzz895/FckCensor" target="_blank" rel="noopener noreferrer">Источник идеи ↗</a>
+    </footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
