@@ -1,0 +1,57 @@
+name: Release
+
+# Push to main with a new "version" in extension/manifest.json → a GitHub release
+# v<version> is created. Installed copies with auto-update pick it up within an hour.
+on:
+  push:
+    branches: [main]
+    paths: ['extension/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        run: |
+          v=$(jq -r .version extension/manifest.json)
+          [[ "$v" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]] || { echo "::error::bad version '$v'"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::v$v is already released; bump the version in extension/manifest.json to publish an update."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build zip
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          mkdir -p dist/Yandex-Music-UnCensored
+          cp -R extension/. dist/Yandex-Music-UnCensored/
+          (cd dist && zip -qrX Yandex-Music-UnCensored.zip Yandex-Music-UnCensored -x '*/.*')
+          (cd dist && sha256sum Yandex-Music-UnCensored.zip > Yandex-Music-UnCensored.zip.sha256)
+
+      - name: Publish release
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          v='${{ steps.v.outputs.version }}'
+          awk -v v="$v" '$0 ~ "^## "v"( |$)"{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md || true
+          [ -s notes.md ] || echo "Версия $v." > notes.md
+          cat >> notes.md <<'NOTES'
+
+          **Установка:** скачайте `Yandex-Music-UnCensored.zip` ниже и следуйте [инструкции](https://github.com/Mag1c3R/Yandex-Music-UnCensored-Extension#установка).
+          Если автообновление уже включено, ничего делать не нужно: расширение обновится само.
+          NOTES
+          gh release create "v$v" dist/Yandex-Music-UnCensored.zip dist/Yandex-Music-UnCensored.zip.sha256 \
+            --target "$GITHUB_SHA" --title "v$v" --notes-file notes.md
