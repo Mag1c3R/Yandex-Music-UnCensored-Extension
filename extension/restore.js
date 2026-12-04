@@ -27,9 +27,13 @@
   setTimeout(settle,3000);
   const whenReady=()=>ready?Promise.resolve():new Promise(r=>waiting.push(r));
 
+  // Answers of the mod's base search (IDs only), by request token.
+  const searchWait=new Map();let searchSeq=0,searched=0;
   window.addEventListener('message',e=>{
     const d=e.data;
-    if(e.source!==window||e.origin!==origin||d?.channel!==channel||d.side!=='extension'||d.type!=='catalog')return;
+    if(e.source!==window||e.origin!==origin||d?.channel!==channel||d.side!=='extension')return;
+    if(d.type==='search'){const done=typeof d.token==='string'&&searchWait.get(d.token);if(done)done(Array.isArray(d.ids)?d.ids:[]);return}
+    if(d.type!=='catalog')return;
     enabled=d.enabled===true;
     ids=new Set(enabled&&Array.isArray(d.ids)?d.ids.slice(0,30000).filter(x=>typeof x==='string'&&ID.test(x)):[]);
     const m=enabled&&plain(d.meta)?d.meta:EMPTY;
@@ -203,6 +207,42 @@
     }
     return added;
   }
+  // ---- The site's own search ---------------------------------------------------------------
+  // Yandex leaves restricted tracks out of its search. The mod's base is searched with the same
+  // query (title and artist, every word must match) and the tracks it can play are put at the
+  // top of the track results, as ordinary Yandex tracks.
+  function baseSearch(query){
+    return new Promise(resolve=>{
+      const token='s'+(++searchSeq)+'.'+Math.random().toString(36).slice(2,10);
+      const timer=setTimeout(()=>{searchWait.delete(token);resolve([])},2500);
+      searchWait.set(token,list=>{clearTimeout(timer);searchWait.delete(token);resolve(list)});
+      window.postMessage({channel,side:'page',type:'search',token,query},origin);
+    });
+  }
+  const SEARCH_LIMIT=5;
+  async function fillSearch(root,request){
+    if(!plain(root)||Number(request.query.get('page'))>0)return false;
+    const types=String(request.query.get('type')||'');
+    if(types&&!/(?:^|,)(?:track|tracks|all)(?:,|$)/.test(types))return false;
+    const query=String(request.query.get('text')||'').trim();
+    if(query.length>160||query.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,'').length<2)return false;
+    // Mixed results [{type:'track',track}] or a tracks block {tracks:{results:[track]}}.
+    const mixed=Array.isArray(root.results)?root.results:null;
+    const block=!mixed&&plain(root.tracks)&&Array.isArray(root.tracks.results)?root.tracks:null;
+    if(!mixed&&!block)return false;
+    const present=new Set();
+    for(const r of mixed||block.results){const t=mixed?r?.track:r;const id=keyOf(plain(t)?t.id:'');if(id)present.add(id)}
+    for(const b of Array.isArray(root.bestResults)?root.bestResults:[]){const id=keyOf(b?.best_result_track?.id);if(id)present.add(id)}
+    const found=(await baseSearch(query)).filter(id=>typeof id==='string'&&ID.test(id)&&ids.has(id)&&!present.has(id)).slice(0,SEARCH_LIMIT);
+    if(!found.length)return false;
+    const full=await fetchTracks(found,request);
+    const items=[];for(const id of found){const t=full.get(id);if(t){fixTrack(t);items.push(t)}}
+    if(!items.length)return false;
+    if(mixed){const first=mixed.findIndex(r=>r?.type==='track');mixed.splice(first<0?0:first,0,...items.map(track=>({type:'track',track})))}
+    else{block.results.unshift(...items);if(Number.isFinite(Number(block.total)))block.total=Number(block.total)+items.length}
+    searched+=items.length;
+    return true;
+  }
   async function patch(data,request){
     const state={changed:false},root=plain(data)&&'result' in data?data.result:data;
     walk(root,0,state);
@@ -216,6 +256,7 @@
       if(added){state.changed=true;if(plain(root?.pager)&&Number.isFinite(Number(root.pager.total)))root.pager.total=Number(root.pager.total)+added}
       void before;
     }
+    if(/^search(?:\/instant(?:\/mixed)?)?$/.test(path)&&await fillSearch(root,request))state.changed=true;
     // Popular tracks block of an artist page.
     if(/^artists\/\d{1,20}\//.test(path)||/^landing/.test(path)){
       const blocks=[];(function find(n,d){if(d>10||!n||typeof n!=='object')return;if(Array.isArray(n)){n.forEach(x=>find(x,d+1));return}
@@ -325,7 +366,7 @@
     if(storeRoot&&(changed||location.href!==lastHref))scheduleStore();
   }
   if(typeof MutationObserver==='function')new MutationObserver(list=>{if(enabled&&list.some(m=>[...m.addedNodes].some(n=>n.nodeType===1)))scheduleRows()}).observe(document,{subtree:true,childList:true});
-  Object.defineProperty(window,'__ymucRestoreStatus',{value:()=>({enabled,ids:ids.size,metaTracks:Object.keys(meta.tracks).length,names:Object.keys(meta.names).length,patched,fixed,store:!!storeRoot,hooked:window.fetch===patchedFetch}),configurable:true});
+  Object.defineProperty(window,'__ymucRestoreStatus',{value:()=>({enabled,ids:ids.size,metaTracks:Object.keys(meta.tracks).length,names:Object.keys(meta.names).length,patched,fixed,searched,store:!!storeRoot,hooked:window.fetch===patchedFetch}),configurable:true});
   // Ask for the catalogue in case it was announced before this script ran.
   window.postMessage({channel,side:'page',type:'hello'},origin);
   }catch{}
