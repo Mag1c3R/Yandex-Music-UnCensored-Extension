@@ -67,7 +67,8 @@ let rvSeq=0,rvDebounce=0,rvPoll=0,rvTab=null,rvState=null;
 const rvDuration=ms=>{const t=Math.floor(Number(ms)/1000);return Number.isFinite(t)&&t>0&&t<36000?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):''};
 function rvSlide(show){
   const from=show?rv.main:rv.view,to=show?rv.view:rv.main;
-  if(show)rv.view.style.minHeight=rv.main.offsetHeight+'px';
+  // Same height as the settings screen: the popup window keeps its size, the list scrolls inside.
+  if(show)rv.view.style.height=Math.min(600,Math.max(360,rv.main.offsetHeight))+'px';
   from.hidden=true;to.hidden=false;
   to.classList.remove('slide-in-right','slide-in-left');void to.offsetWidth;
   to.classList.add(show?'slide-in-right':'slide-in-left');

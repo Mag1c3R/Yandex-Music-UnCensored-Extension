@@ -93,12 +93,11 @@ main #ymuc-update-row button.primary { background: var(--accent) !important; col
 main #ymuc-update-row span { min-width: 0; }
 
 /* «Восстановленные треки»: второй экран попапа, перелистывается вправо. */
-@keyframes ymuc-in-right { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes ymuc-in-left { from { transform: translateX(-28px); opacity: 0; } to { transform: none; opacity: 1; } }
-.slide-in-right { animation: ymuc-in-right .22s ease-out; }
-.slide-in-left { animation: ymuc-in-left .22s ease-out; }
+/* Screens change in place: a sideways slide made the popup window jump while it resized. */
+@keyframes ymuc-in { from { opacity: 0; } to { opacity: 1; } }
+.slide-in-right, .slide-in-left { animation: ymuc-in .14s ease-out; }
 @media (prefers-reduced-motion: reduce) { .slide-in-right, .slide-in-left { animation: none; } }
-.restored-view { width: 348px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); max-height: 600px; }
+.restored-view { box-sizing: border-box; width: 348px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); max-height: 600px; }
 .rv-head { display: flex; align-items: center; gap: 8px; min-height: 36px; }
 .rv-head h2 { font: 700 18px/1.15 var(--ym-head); letter-spacing: -.01em; }
 .rv-back { width: 36px; height: 36px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--ym-fill); color: var(--text); cursor: pointer; }
