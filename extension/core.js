@@ -119,6 +119,51 @@
     }
     return map;
   }
+  // Display metadata from a v2 list (FckCensor format, MIT): original titles, covers and the
+  // places of tracks cut out of albums and artist pages. Only Yandex's own image CDN is kept,
+  // so applying it never makes the page load images from third-party hosts.
+  const COVER=/^avatars\.yandex\.net\/get-music-content\/[0-9]{1,12}\/[A-Za-z0-9._-]{1,120}\/%%$/;
+  function metaArtists(v){
+    if(!Array.isArray(v))return undefined;
+    const out=v.slice(0,20).map(a=>({id:id(a?.id),name:cleanText(a?.name)})).filter(a=>a.id&&a.name);
+    return out.length?out:undefined;
+  }
+  function v2Meta(value){
+    const tracks={},albums={},artistsInsertions={};let nTracks=0,nAlbums=0,nIns=0;
+    if(!Array.isArray(value?.sources))return {tracks,albums,artistsInsertions};
+    const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+    for(const src of value.sources.slice(0,200)){
+      if(!plain(src))continue;
+      if(plain(src.tracks))for(const [k,v] of Object.entries(src.tracks)){
+        const key=id(k);if(!key||synthetic(key)||!plain(v)||nTracks>=30000)continue;
+        const t={},title=cleanText(v.title),a=metaArtists(v.artists),d=duration(v.durationMs);
+        if(title)t.title=title;if(a)t.artists=a;if(d)t.durationMs=d;
+        if(typeof v.coverUri==='string'&&COVER.test(v.coverUri))t.coverUri=v.coverUri;
+        if(!Object.keys(t).length)continue;
+        if(!tracks[key])nTracks++;tracks[key]={...tracks[key],...t};
+      }
+      if(plain(src.albums))for(const [k,v] of Object.entries(src.albums)){
+        const key=id(k);if(!key||!plain(v)||nAlbums>=2000)continue;
+        const al={},title=cleanText(v.title),a=metaArtists(v.artists);
+        if(title)al.title=title;if(a)al.artists=a;
+        if(typeof v.coverUri==='string'&&COVER.test(v.coverUri))al.coverUri=v.coverUri;
+        if(Array.isArray(v.volumes)){
+          let n=0;const vols=v.volumes.slice(0,20).map(vol=>Array.isArray(vol)?vol.map(x=>id(plain(x)?x.id:x)).filter(x=>x&&!synthetic(x)&&n++<500):[]);
+          if(vols.some(x=>x.length))al.volumes=vols;
+        }
+        if(!Object.keys(al).length)continue;
+        if(!albums[key])nAlbums++;albums[key]={...albums[key],...al};
+      }
+      if(plain(src.artistsInsertions))for(const [k,v] of Object.entries(src.artistsInsertions)){
+        const key=id(k);if(!key||!plain(v)||!Array.isArray(v.tracks)||nIns>=2000)continue;
+        const list=v.tracks.slice(0,200).map(x=>({releaseId:id(x?.releaseId),index:Number.isSafeInteger(x?.index)&&Math.abs(x.index)<=1000?x.index:-1})).filter(x=>x.releaseId&&!synthetic(x.releaseId));
+        if(!list.length)continue;nIns++;
+        const seen=new Set((artistsInsertions[key]?.tracks||[]).map(x=>x.releaseId));
+        artistsInsertions[key]={tracks:[...(artistsInsertions[key]?.tracks||[]),...list.filter(x=>!seen.has(x.releaseId)&&seen.add(x.releaseId))]};
+      }
+    }
+    return {tracks,albums,artistsInsertions};
+  }
   function decodedText(v){return cleanText(v.replace(/\\([\\[\]()*_|`])/g,'$1').replace(/&(?:amp|lt|gt|quot|apos|#39);/g,x=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&#39;':"'"})[x]))}
   function markdownNames(body){
     const map=new Map();if(typeof body!=='string')return map;
@@ -165,5 +210,5 @@
   function replacement(old,key,url){return {trackId:old.trackId??String(key),realId:old.realId??String(key),codec:'mp3',bitrate:320,transport:'raw',quality:old.quality||'hq',gain:false,urls:[url],url}}
   function replaceSingle(o,key,url){const k=infoField(o);return k&&id(key)&&typeof url==='string'&&url.startsWith('blob:')&&isPlayable(o[k],key)?{...o,[k]:replacement(o[k],key,url)}:o}
   function replaceBatch(o,map){const k=batchField(o);if(!k)return o;let changed=false;const result=o[k].map(entry=>{const key=id(entry?.trackId),url=map.get(key);if(!url||!String(url).startsWith('blob:')||!isPlayable(entry,key))return entry;changed=true;return replacement(entry,key,url)});return changed?{...o,[k]:result}:o}
-  return Object.freeze({id,synthetic,allowedUrl,audioUrl,catalog,projectIndex,projectCatalog,supplementalCatalog,v2Catalog,markdownNames,mergeCatalog,searchIndex,audioType,infoField,batchField,isPlayable,replaceSingle,replaceBatch});
+  return Object.freeze({id,synthetic,allowedUrl,audioUrl,catalog,projectIndex,projectCatalog,supplementalCatalog,v2Catalog,v2Meta,markdownNames,mergeCatalog,searchIndex,audioType,infoField,batchField,isPlayable,replaceSingle,replaceBatch});
 });

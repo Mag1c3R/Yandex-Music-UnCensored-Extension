@@ -11,7 +11,7 @@
     try{do{
       catalogAgain=false;
       const before=revision,r=await send({type:'catalog'});
-      if(before===revision)post('catalog',{enabled:r?.ok&&r.enabled===true,ids:r?.ids||[],syntheticIds:r?.syntheticIds||[],error:r?.error||''});
+      if(before===revision)post('catalog',{enabled:r?.ok&&r.enabled===true,ids:r?.ids||[],syntheticIds:r?.syntheticIds||[],meta:r?.meta||null,error:r?.error||''});
       else catalogAgain=true;
     }while(catalogAgain)}finally{catalogBusy=false}
   }

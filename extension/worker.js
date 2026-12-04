@@ -33,9 +33,10 @@ function externalRecords(map){
   const valid=C.mergeCatalog(map,new Map());
   return new Map([...valid].filter(([,r])=>!r.url.startsWith(OWN)));
 }
-async function source(url,parse){
-  const entries=externalRecords(parse(JSON.parse(await text(url))));
+async function source(url,parse,read){
+  const raw=JSON.parse(await text(url)),entries=externalRecords(parse(raw));
   if(!entries.size)throw Error('Пустой или неверный список');
+  if(read)read(raw);
   return entries;
 }
 async function names(url){const map=C.markdownNames(await text(url));if(!map.size)throw Error('Нет названий');return map}
@@ -67,14 +68,15 @@ function restoreCache(saved){
   let ownState='unavailable';
   if(ownIndex||ownCatalog)ownState=['ready','partial','cached'].includes(saved.ownState)?saved.ownState:'cached';
   if(ownState==='ready'&&(!ownIndex||!ownCatalog))ownState='partial';
-  return {legacy,v2,fallback,entries:mergeOwn(fallback,ownCatalog),ownIndex,ownCatalog,ownState,
+  const v2Meta=current&&saved.v2Meta&&typeof saved.v2Meta==='object'?C.v2Meta({sources:[saved.v2Meta]}):null;
+  return {legacy,v2,v2Meta,fallback,entries:mergeOwn(fallback,ownCatalog),ownIndex,ownCatalog,ownState,
     updated:current&&ownState!=='unavailable'?saved.updated:0,error:saved.error||'',
     partial:!current||saved.partial===true||ownState!=='ready'};
 }
 async function saveCache(){
   try{
     await chrome.storage.local.set({catalog:{version:CACHE_VERSION,entries:Object.fromEntries(cache.fallback),
-      legacyEntries:Object.fromEntries(cache.legacy),v2Entries:Object.fromEntries(cache.v2),
+      legacyEntries:Object.fromEntries(cache.legacy),v2Entries:Object.fromEntries(cache.v2),v2Meta:cache.v2Meta||null,
       ownIndex:storedProject(cache.ownIndex),ownCatalog:storedProject(cache.ownCatalog),ownState:cache.ownState,
       updated:cache.updated,error:cache.error,partial:cache.partial}});
   }catch{}
@@ -83,12 +85,13 @@ async function load(force=false){
   if(task)return task;
   task=(async()=>{
     if(!cache)cache=restoreCache((await chrome.storage.local.get('catalog')).catalog);
-    if(!force&&cache&&Date.now()-cache.updated<(cache.partial?PARTIAL_TTL:TTL))return cache;
+    if(!force&&cache&&cache.v2Meta&&Date.now()-cache.updated<(cache.partial?PARTIAL_TTL:TTL))return cache;
     if(!force&&Date.now()-attempted<60_000)return cache||{entries:new Map(EXTRAS),fallback:new Map(EXTRAS),updated:0,error:'Повторная попытка через минуту',ownState:'unavailable'};
     attempted=Date.now();
+    let freshMeta=null;
     const [old,extended,oldNames,newNames,ownIndexResult,ownCatalogResult]=await Promise.allSettled([
       source(LEGACY+'list.json',C.catalog),
-      source(V2+'list_v2.json',C.v2Catalog),
+      source(V2+'list_v2.json',C.v2Catalog,raw=>{freshMeta=C.v2Meta(raw)}),
       names(LEGACY+'README.md'),
       names(V2+'README.md'),
       projectSource('index.json',C.projectIndex),
@@ -113,7 +116,7 @@ async function load(force=false){
       ownState==='cached'?'Собственная база недоступна; используются сохранённые данные':
       ownState==='partial'?'Собственная база обновлена частично; доступные записи сохранены':
       partial?'Некоторые источники недоступны; база загружена частично':'';
-    cache={legacy,v2,fallback,entries,ownIndex,ownCatalog,ownState,updated:refreshed?Date.now():cache?.updated||0,error,partial};
+    cache={legacy,v2,v2Meta:freshMeta||cache?.v2Meta||null,fallback,entries,ownIndex,ownCatalog,ownState,updated:refreshed?Date.now():cache?.updated||0,error,partial};
     await saveCache();
     return cache;
   })().finally(()=>task=null);return task;
@@ -145,13 +148,20 @@ async function audio(key){
     return {ok:false,error:String(failure?.message||failure||'Нет в базе')};
   })().finally(()=>inflight.delete(key));inflight.set(key,work);return work;
 }
+// What the page needs to show restored tracks as Yandex's own: v2 display metadata plus
+// the known original titles of playable tracks (used only where Yandex masked a title).
+function pageMeta(cat,records){
+  const names={},durations={};for(const r of records)if(!r.synthetic){if(r.title)names[r.id]=r.title;if(r.durationMs)durations[r.id]=r.durationMs}
+  const m=cat?.v2Meta||{};
+  return {tracks:m.tracks||{},albums:m.albums||{},artistsInsertions:m.artistsInsertions||{},names,durations};
+}
 async function summary(force=false){
   let cfg=await settings();const cat=cfg.enabled?await load(force):cache;cfg=await settings();
   const records=cat?[...cat.entries.values()]:[];
   const syntheticIds=records.filter(r=>r.synthetic).map(r=>r.id);
   const index=cat?.ownIndex?.parsed,approved=cat?.ownCatalog?.parsed;
   const ownMatchedCount=index?records.reduce((n,r)=>n+Number(index.ids.has(r.id)),0):0;
-  return {ok:true,enabled:cfg.enabled,count:records.length,named:records.filter(r=>r.title).length,restored:syntheticIds.length,updated:cat?.updated||0,error:cat?.error||'',ids:cfg.enabled?records.map(r=>r.id):[],syntheticIds:cfg.enabled?syntheticIds:[],
+  return {ok:true,enabled:cfg.enabled,count:records.length,named:records.filter(r=>r.title).length,restored:syntheticIds.length,updated:cat?.updated||0,error:cat?.error||'',ids:cfg.enabled?records.map(r=>r.id):[],syntheticIds:cfg.enabled?syntheticIds:[],meta:cfg.enabled?pageMeta(cat,records):null,
     ownIndexCount:index?.count||0,ownAudioCount:approved?.size||0,ownMatchedCount,
     ownVersion:index?.version||cat?.ownCatalog?.raw?.version||'',ownUpdated:cat?.ownIndex?.updated||0,ownState:cat?.ownState||'unavailable'};
 }
