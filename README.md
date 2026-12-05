@@ -2,7 +2,7 @@
 
 Сборка расширения [Yandex-Music-UnCensored](https://github.com/Iakovyt/Yandex-Music-UnCensored) для music.yandex.ru, которая **обновляется сама** с этого репозитория, хотя установлена через режим разработчика. Работает в Chrome, Яндекс Браузере, Edge, Brave, Arc и других браузерах на Chromium (версия 116 и новее), на Windows, macOS и Linux.
 
-![Всплывающее окно расширения](docs/popup.png)
+<p align="center"><img src="docs/popup.png" width="348" alt="Всплывающее окно расширения"></p>
 
 ## Автор оригинала
 
