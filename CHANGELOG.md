@@ -1,5 +1,9 @@
 # Изменения
 
+## 0.4.9.8
+
+- Если трек есть и в [Yandex-Music-UnCensored-Tracks](https://github.com/Mag1c3R/Yandex-Music-UnCensored-Tracks), и в FckCensorData или FkCensorData, сначала играет версия из Yandex-Music-UnCensored-Tracks. Так битый файл в одной из сторонних баз можно заменить своим. Если своя версия не загрузится, играет следующая.
+
 ## 0.4.9.7
 
 - Третий источник базы — [Yandex-Music-UnCensored-Tracks](https://github.com/Mag1c3R/Yandex-Music-UnCensored-Tracks): треки, которых нет ни в FckCensorData, ни в FkCensorData. Они играют, находятся в поиске и стоят на своих местах в альбомах — с названием, исполнителем и обложкой.
