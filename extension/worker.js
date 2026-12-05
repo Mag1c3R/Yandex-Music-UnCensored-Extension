@@ -97,11 +97,17 @@ async function yandexGet(url){
 }
 async function extraMetaFor(extra,extraRaw){
   const ids=[...extra.keys()].sort(),same=cache?.extraMeta&&JSON.stringify(cache.extraIds||[])===JSON.stringify(ids);
-  let meta=same?cache.extraMeta:ids.length&&yandexTab!=null?await C.yandexMeta(ids,yandexGet).catch(()=>null):null;
-  if(!same&&ids.length&&!Object.keys(meta?.tracks||{}).length)meta=null;
-  meta=C.mergeMeta(extraRaw?C.v2Meta(extraRaw):null,meta);
+  // extra.json normally carries the data already (the Data repo reads Yandex through its proxy);
+  // Yandex is asked only for the tracks it lacks, and only when the ID list changed.
+  const listed=extraRaw?C.v2Meta(extraRaw):null,missing=ids.filter(k=>!listed?.tracks?.[k]?.title);
+  let meta=same?cache.extraMeta:null,complete=true;
+  if(!same){
+    const fetched=missing.length&&yandexTab!=null?await C.yandexMeta(missing,yandexGet).catch(()=>null):null;
+    if(missing.length&&!Object.keys(fetched?.tracks||{}).length){complete=false;meta=listed&&Object.keys(listed.tracks).length?listed:null}
+    else meta=C.mergeMeta(listed,fetched);
+  }
   if(meta)for(const [k,r] of extra)if(meta.tracks[k]&&!meta.tracks[k].durationMs&&r.durationMs)meta.tracks[k]={...meta.tracks[k],durationMs:r.durationMs};
-  return {meta:meta||(cache?.extraMeta??null),ids:meta?ids:cache?.extraIds||[]};
+  return {meta:meta||(cache?.extraMeta??null),ids:meta&&complete?ids:cache?.extraIds||[]};
 }
 async function load(force=false){
   if(task)return task;
