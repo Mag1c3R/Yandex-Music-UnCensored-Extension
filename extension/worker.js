@@ -11,7 +11,13 @@ const OWN='https://raw.githubusercontent.com/Mag1c3R/Yandex-Music-UnCensored-Dat
 // Third source (Yandex-Music-UnCensored-Tracks): listed by the Data repo's extra.json in the list_v2 format.
 const MINE='https://raw.githubusercontent.com/Mag1c3R/Yandex-Music-UnCensored-Tracks/';
 const mine=url=>typeof url==='string'&&url.startsWith(MINE);
-function withExtra(v2,extra){return new Map([...extra,...[...v2].filter(([,r])=>!mine(r.url))])}
+// Our own source wins over FkCensorData for a track both have (keeping FkCensorData's title):
+// a file put there is usually a fix for a broken one elsewhere.
+function withExtra(v2,extra){
+  const out=new Map([...v2].filter(([,r])=>!mine(r.url)));
+  for(const [k,r] of extra){const old=out.get(k);out.set(k,old?{...old,url:r.url,durationMs:r.durationMs||old.durationMs}:r)}
+  return out;
+}
 const CACHE_VERSION=5;
 const TTL=6*60*60*1000, PARTIAL_TTL=5*60*1000, MAX_AUDIO=24*1024*1024, MAX_CATALOG=2*1024*1024;
 const AUDIO_BUDGET=6500, OWN_FIRST_BUDGET=3000;
