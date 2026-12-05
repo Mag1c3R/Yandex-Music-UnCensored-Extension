@@ -5,8 +5,10 @@
   const ROOT=/^\/(?:Hazzz895\/FckCensorData|fcensor-data\/FkCensorData(?:_0[1-9]|_[1-9][0-9])?)\//;
   const AUDIO=/^\/(?:Hazzz895\/FckCensorData|fcensor-data\/FkCensorData_(?:0[1-9]|[1-9][0-9]))\/(?:refs\/heads\/)?main\/tracks\/\d{1,20}$/;
   const EXTRA_AUDIO=/^\/(?:seuyh\/FckCensorDataAdditional|kotzillac\/FckCensorData|d1343243423234\/FckCensorData|S4YN3X\/FkCensorData|artikl95-source\/FckCensorData)\/(?:refs\/heads\/)?main\/tracks\/\d{1,20}$/;
+  // Third source: Mag1c3R/Yandex-Music-UnCensored-Tracks, tracks/<ID>.mp3 (listed by the Data repo's extra.json).
+  const MINE=/^\/Mag1c3R\/Yandex-Music-UnCensored-Tracks\/(?:refs\/heads\/)?main\/tracks\/\d{1,20}\.mp3$/;
   const PROJECT_BASE='https://raw.githubusercontent.com/Mag1c3R/Yandex-Music-UnCensored-Data/refs/heads/main/';
-  const PROJECT_FILES=/^(?:index\.json|catalog\.json|tracks\/[0-9]{1,20}(?:\.mp3)?)$/;
+  const PROJECT_FILES=/^(?:index\.json|catalog\.json|extra\.json|tracks\/[0-9]{1,20}(?:\.mp3)?)$/;
   const PROJECT_AUDIO=/^tracks\/[0-9]{1,20}(?:\.mp3)?$/;
   const synthetic=id=>/^6000000\d{8}$/.test(String(id));
   const id=v=>/^(\d{1,20})(?::\d{1,20})?$/.exec(String(v??''))?.[1]||'';
@@ -14,8 +16,8 @@
     // The own repository must use a literal, canonical URL, not a normalized alias.
     try{return typeof value==='string'&&value.startsWith(PROJECT_BASE)&&new URL(value).href===value&&pattern.test(value.slice(PROJECT_BASE.length))}catch{return false}
   }
-  function allowedUrl(value){try{if(projectUrl(value))return value;const u=new URL(value);return u.protocol==='https:'&&HOSTS.has(u.hostname)&&!u.username&&!u.password&&!u.port&&(ROOT.test(u.pathname)||EXTRA_AUDIO.test(u.pathname))?u.href:null}catch{return null}}
-  function legacyAudioUrl(value){try{const u=allowedUrl(value);if(!u)return false;const p=new URL(u);return (AUDIO.test(p.pathname)||EXTRA_AUDIO.test(p.pathname))&&!p.search&&!p.hash}catch{return false}}
+  function allowedUrl(value){try{if(projectUrl(value))return value;const u=new URL(value);return u.protocol==='https:'&&HOSTS.has(u.hostname)&&!u.username&&!u.password&&!u.port&&(ROOT.test(u.pathname)||EXTRA_AUDIO.test(u.pathname)||MINE.test(u.pathname))?u.href:null}catch{return null}}
+  function legacyAudioUrl(value){try{const u=allowedUrl(value);if(!u)return false;const p=new URL(u);return (AUDIO.test(p.pathname)||EXTRA_AUDIO.test(p.pathname)||MINE.test(p.pathname))&&!p.search&&!p.hash}catch{return false}}
   function audioUrl(value){return projectUrl(value,PROJECT_AUDIO)||legacyAudioUrl(value)}
   function catalog(value){const map=new Map();const tracks=value?.tracks;if(!tracks||typeof tracks!=='object'||Array.isArray(tracks))return map;for(const [k,v] of Object.entries(tracks)){const key=id(k),url=allowedUrl(typeof v==='string'?v:v?.url);if(key&&url&&legacyAudioUrl(url)&&map.size<30000)map.set(key,url)}return map}
   function cleanText(v){return typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,320):''}
@@ -164,6 +166,25 @@
     }
     return {tracks,albums,artistsInsertions};
   }
+  // Adds the third source's display metadata to FkCensorData's: titles and covers it lacks, and its
+  // tracks put back into albums at their places (FkCensorData's own album lists stay as they are).
+  function mergeMeta(base,extra){
+    if(!extra)return base;if(!base)return extra;
+    const tracks={...extra.tracks,...base.tracks},albums={...base.albums},artistsInsertions={...base.artistsInsertions};
+    for(const [k,al] of Object.entries(extra.albums||{})){
+      const own=albums[k];
+      if(!own?.volumes||!al.volumes){albums[k]={...al,...own};continue}
+      const vols=own.volumes.map(v=>v.slice()),have=new Set(vols.flat());
+      al.volumes.forEach((v,vi)=>v.forEach((x,i)=>{
+        if(have.has(x))return;
+        const target=vols[Math.min(vi,vols.length-1)],prev=v.slice(0,i).reverse().find(y=>target.includes(y));
+        target.splice(prev?target.indexOf(prev)+1:0,0,x);have.add(x);
+      }));
+      albums[k]={...al,...own,volumes:vols};
+    }
+    for(const [k,ins] of Object.entries(extra.artistsInsertions||{}))if(!artistsInsertions[k])artistsInsertions[k]=ins;
+    return {tracks,albums,artistsInsertions};
+  }
   function decodedText(v){return cleanText(v.replace(/\\([\\[\]()*_|`])/g,'$1').replace(/&(?:amp|lt|gt|quot|apos|#39);/g,x=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&#39;':"'"})[x]))}
   function markdownNames(body){
     const map=new Map();if(typeof body!=='string')return map;
@@ -209,6 +230,14 @@
   function isPlayable(o,key){return !!(o&&typeof o==='object'&&!o.error&&(!o.trackId||id(o.trackId)===id(key))&&(typeof o.url==='string'&&o.url||Array.isArray(o.urls)&&o.urls.some(u=>typeof u==='string'&&u)))}
   function replacement(old,key,url){return {trackId:old.trackId??String(key),realId:old.realId??String(key),codec:'mp3',bitrate:320,transport:'raw',quality:old.quality||'hq',gain:false,urls:[url],url}}
   function replaceSingle(o,key,url){const k=infoField(o);return k&&id(key)&&typeof url==='string'&&url.startsWith('blob:')&&isPlayable(o[k],key)?{...o,[k]:replacement(o[k],key,url)}:o}
+  // «Скачать» in the desktop app stores only encrypted files («encraw» + an AES-CTR key) and
+  // refuses anything else. Same audio, encrypted by the page itself with a key it made.
+  function encryptedReplacement(old,key,url,hexKey){return {...replacement(old&&typeof old==='object'?old:{},key,url),transport:'encraw',key:hexKey}}
+  function replaceForDownload(o,key,url,hexKey){
+    if(!id(key)||typeof url!=='string'||!url.startsWith('blob:')||typeof hexKey!=='string'||!/^[0-9a-f]{32}$/.test(hexKey))return o;
+    const k=infoField(o)||'downloadInfo',base=o&&typeof o==='object'&&!o.error?o:{};
+    return {...base,[k]:encryptedReplacement(base[k],key,url,hexKey)}
+  }
   function replaceBatch(o,map){const k=batchField(o);if(!k)return o;let changed=false;const result=o[k].map(entry=>{const key=id(entry?.trackId),url=map.get(key);if(!url||!String(url).startsWith('blob:')||!isPlayable(entry,key))return entry;changed=true;return replacement(entry,key,url)});return changed?{...o,[k]:result}:o}
-  return Object.freeze({id,synthetic,allowedUrl,audioUrl,catalog,projectIndex,projectCatalog,supplementalCatalog,v2Catalog,v2Meta,markdownNames,mergeCatalog,searchIndex,audioType,infoField,batchField,isPlayable,replaceSingle,replaceBatch});
+  return Object.freeze({id,synthetic,allowedUrl,audioUrl,catalog,projectIndex,projectCatalog,supplementalCatalog,v2Catalog,v2Meta,markdownNames,mergeMeta,mergeCatalog,searchIndex,audioType,infoField,batchField,isPlayable,replaceSingle,replaceForDownload,replaceBatch});
 });

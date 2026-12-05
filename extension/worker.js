@@ -8,6 +8,10 @@ const EXTRAS=C.supplementalCatalog(FKSupplementalCatalog);
 const LEGACY='https://raw.githubusercontent.com/Hazzz895/FckCensorData/refs/heads/main/';
 const V2='https://raw.githubusercontent.com/fcensor-data/FkCensorData/refs/heads/main/';
 const OWN='https://raw.githubusercontent.com/Mag1c3R/Yandex-Music-UnCensored-Data/refs/heads/main/';
+// Third source (Yandex-Music-UnCensored-Tracks): listed by the Data repo's extra.json in the list_v2 format.
+const MINE='https://raw.githubusercontent.com/Mag1c3R/Yandex-Music-UnCensored-Tracks/';
+const mine=url=>typeof url==='string'&&url.startsWith(MINE);
+function withExtra(v2,extra){return new Map([...extra,...[...v2].filter(([,r])=>!mine(r.url))])}
 const CACHE_VERSION=5;
 const TTL=6*60*60*1000, PARTIAL_TTL=5*60*1000, MAX_AUDIO=24*1024*1024, MAX_CATALOG=2*1024*1024;
 const AUDIO_BUDGET=6500, OWN_FIRST_BUDGET=3000;
@@ -88,7 +92,9 @@ async function load(force=false){
     if(!force&&cache&&cache.v2Meta&&Date.now()-cache.updated<(cache.partial?PARTIAL_TTL:TTL))return cache;
     if(!force&&Date.now()-attempted<60_000)return cache||{entries:new Map(EXTRAS),fallback:new Map(EXTRAS),updated:0,error:'Повторная попытка через минуту',ownState:'unavailable'};
     attempted=Date.now();
-    let freshMeta=null;
+    let freshMeta=null,extraRaw=null;
+    // Optional: without it (an older Data repo, no network, no own tracks yet) the other sources work as before.
+    const extraTask=source(OWN+'extra.json',C.v2Catalog,raw=>{extraRaw=raw}).catch(()=>null);
     const [old,extended,oldNames,newNames,ownIndexResult,ownCatalogResult]=await Promise.allSettled([
       source(LEGACY+'list.json',C.catalog),
       source(V2+'list_v2.json',C.v2Catalog,raw=>{freshMeta=C.v2Meta(raw)}),
@@ -100,7 +106,9 @@ async function load(force=false){
     // Keep independently cached external sources available when a refresh fails.
     // A successful own empty catalog intentionally replaces the previously approved entries.
     const legacy=old.status==='fulfilled'?old.value:cache?.legacy||new Map();
-    const v2=extended.status==='fulfilled'?extended.value:cache?.v2||new Map();
+    const v2base=extended.status==='fulfilled'?extended.value:cache?.v2||new Map();
+    const extra=await extraTask,extraMeta=extraRaw?C.v2Meta(extraRaw):cache?.extraMeta||null;
+    const v2=withExtra(v2base,extra||new Map([...(cache?.v2||[])].filter(([,r])=>mine(r.url))));
     const ownIndex=ownIndexResult.status==='fulfilled'?ownIndexResult.value:cache?.ownIndex||null;
     const ownCatalog=ownCatalogResult.status==='fulfilled'?ownCatalogResult.value:cache?.ownCatalog||null;
     const ownSuccess=Number(ownIndexResult.status==='fulfilled')+Number(ownCatalogResult.status==='fulfilled');
@@ -116,7 +124,7 @@ async function load(force=false){
       ownState==='cached'?'Собственная база недоступна; используются сохранённые данные':
       ownState==='partial'?'Собственная база обновлена частично; доступные записи сохранены':
       partial?'Некоторые источники недоступны; база загружена частично':'';
-    cache={legacy,v2,v2Meta:freshMeta||cache?.v2Meta||null,fallback,entries,ownIndex,ownCatalog,ownState,updated:refreshed?Date.now():cache?.updated||0,error,partial};
+    cache={legacy,v2,v2Meta:C.mergeMeta(freshMeta||cache?.v2Meta||null,extraMeta),extraMeta,fallback,entries,ownIndex,ownCatalog,ownState,updated:refreshed?Date.now():cache?.updated||0,error,partial};
     await saveCache();
     return cache;
   })().finally(()=>task=null);return task;
