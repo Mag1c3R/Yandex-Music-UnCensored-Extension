@@ -4,6 +4,17 @@
   const channel='fk-browser-v1', origin=location.origin;
   let catalogBusy=false, catalogAgain=false, revision=0, requests=0, searches=0;
   function post(type,data){window.postMessage({channel,side:'extension',type,...data},origin)}
+  // The worker's requests for the third source's display data: fixed unauthenticated GETs to
+  // Yandex's API, made from this page because Yandex refuses them to the extension's own origin.
+  const YANDEX=/^https:\/\/api\.music\.yandex\.net\/(?:tracks\?track-ids=[0-9]{1,20}(?:,[0-9]{1,20}){0,99}|albums\/[0-9]{1,20}\/with-tracks)$/;
+  chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+    if(sender.id!==chrome.runtime.id||msg?.type!=='ymuc-yandex'||typeof msg.url!=='string'||!YANDEX.test(msg.url))return;
+    (async()=>{const ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),8000);
+      try{const r=await fetch(msg.url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:ctrl.signal});
+        reply(r.ok?{ok:true,body:await r.json()}:{ok:false,error:'http-'+r.status})}
+      catch(e){reply({ok:false,error:String(e?.name||'network')})}finally{clearTimeout(t)}})();
+    return true;
+  });
   async function send(msg){try{return await chrome.runtime.sendMessage(msg)}catch{return {ok:false,error:'Расширение недоступно'}}}
   async function catalog(){
     if(catalogBusy){catalogAgain=true;return}

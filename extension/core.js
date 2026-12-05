@@ -185,6 +185,51 @@
     for(const [k,ins] of Object.entries(extra.artistsInsertions||{}))if(!artistsInsertions[k])artistsInsertions[k]=ins;
     return {tracks,albums,artistsInsertions};
   }
+  // Third source's display data, asked from Yandex on the listener's side (Yandex answers foreign
+  // servers with 451, so the Data repo lists only IDs). Unauthenticated GETs to a fixed set of paths.
+  const YANDEX='https://api.music.yandex.net/';
+  const YANDEX_PATH=/^(?:tracks\?track-ids=[0-9]{1,20}(?:,[0-9]{1,20}){0,99}|albums\/[0-9]{1,20}\/with-tracks)$/;
+  function yandexUrl(value){return typeof value==='string'&&value.startsWith(YANDEX)&&YANDEX_PATH.test(value.slice(YANDEX.length))}
+  // Yandex moved covers to music-avatars.music.yandex.net; avatars.yandex.net serves the same paths.
+  const ymCover=uri=>{const u=typeof uri==='string'?uri.replace(/^music-avatars\.music\.yandex\.net\//,'avatars.yandex.net/'):'';return COVER.test(u)?u:undefined};
+  const ymArtists=list=>(Array.isArray(list)?list:[]).filter(a=>id(a?.id)&&a?.name).map(a=>({id:id(a.id),name:a.name}));
+  // get(url) resolves to Yandex's parsed JSON body; any failure of one request only drops what it was for.
+  async function yandexMeta(ids,get){
+    ids=[...new Set(ids.map(id).filter(Boolean))].slice(0,500);
+    const ask=async path=>{const url=YANDEX+path;if(!yandexUrl(url))return null;try{return (await get(url))?.result??null}catch{return null}};
+    // A batch fails as a whole when one ID is unknown, so fall back to one request per ID.
+    const byId=new Map();
+    for(let i=0;i<ids.length;i+=100){
+      const part=ids.slice(i,i+100),list=await ask('tracks?track-ids='+part.join(','));
+      if(Array.isArray(list))list.forEach(t=>id(t?.id)&&byId.set(id(t.id),t));
+      else for(const k of part){const [t]=(await ask('tracks?track-ids='+k))||[];if(t)byId.set(k,t)}
+    }
+    const tracks={},albums={},full=new Map();
+    const album=async k=>{if(!full.has(k))full.set(k,await ask(`albums/${k}/with-tracks`));return full.get(k)};
+    for(const k of ids.slice().sort((a,b)=>BigInt(a)<BigInt(b)?-1:1)){
+      const t=byId.get(k);if(!t?.title)continue;
+      tracks[k]={title:t.version?`${t.title} (${t.version})`:t.title,artists:ymArtists(t.artists),durationMs:t.durationMs,coverUri:ymCover(t.coverUri)};
+      // A track hidden in Yandex has often lost its album; its neighbours by ID come from the same upload.
+      let albumId=id(t.albums?.[0]?.id);
+      const mine=new Set(ymArtists(t.artists).map(a=>a.id));
+      for(let d=1;!albumId&&d<=4;d++)for(const n of [BigInt(k)-BigInt(d),BigInt(k)+BigInt(d)]){
+        const [x]=(await ask('tracks?track-ids='+n))||[];
+        if(x&&ymArtists(x.artists).some(a=>mine.has(a.id))&&id(x.albums?.[0]?.id)){albumId=id(x.albums[0].id);break}
+      }
+      const al=albumId&&await album(albumId);if(!Array.isArray(al?.volumes))continue;
+      if(!albums[albumId])albums[albumId]={title:al.title,artists:ymArtists(al.artists),coverUri:ymCover(al.coverUri),volumes:al.volumes.map(v=>(Array.isArray(v)?v:[]).map(x=>id(x?.id)).filter(Boolean))};
+      const vols=albums[albumId].volumes;
+      // Put it back by ID order: Yandex numbers an album's tracks in release order.
+      if(!vols.flat().includes(k)){
+        let vi=0,at=-1;
+        for(const [i,v] of vols.entries()){const j=v.findIndex(x=>BigInt(x)>BigInt(k));if(j>=0){vi=i;at=j;break}vi=i;at=v.length}
+        if(vols.length)vols[vi].splice(at,0,k);
+      }
+      tracks[k].coverUri||=albums[albumId].coverUri;
+    }
+    for(const al of Object.values(albums))al.volumes=al.volumes.map(v=>v.map(x=>({id:x})));
+    return v2Meta({sources:[{tracks,albums}]});
+  }
   function decodedText(v){return cleanText(v.replace(/\\([\\[\]()*_|`])/g,'$1').replace(/&(?:amp|lt|gt|quot|apos|#39);/g,x=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&#39;':"'"})[x]))}
   function markdownNames(body){
     const map=new Map();if(typeof body!=='string')return map;
@@ -239,5 +284,5 @@
     return {...base,[k]:encryptedReplacement(base[k],key,url,hexKey)}
   }
   function replaceBatch(o,map){const k=batchField(o);if(!k)return o;let changed=false;const result=o[k].map(entry=>{const key=id(entry?.trackId),url=map.get(key);if(!url||!String(url).startsWith('blob:')||!isPlayable(entry,key))return entry;changed=true;return replacement(entry,key,url)});return changed?{...o,[k]:result}:o}
-  return Object.freeze({id,synthetic,allowedUrl,audioUrl,catalog,projectIndex,projectCatalog,supplementalCatalog,v2Catalog,v2Meta,markdownNames,mergeMeta,mergeCatalog,searchIndex,audioType,infoField,batchField,isPlayable,replaceSingle,replaceForDownload,replaceBatch});
+  return Object.freeze({id,synthetic,allowedUrl,audioUrl,catalog,projectIndex,projectCatalog,supplementalCatalog,v2Catalog,v2Meta,markdownNames,mergeMeta,yandexUrl,yandexMeta,mergeCatalog,searchIndex,audioType,infoField,batchField,isPlayable,replaceSingle,replaceForDownload,replaceBatch});
 });

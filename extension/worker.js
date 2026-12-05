@@ -73,17 +73,35 @@ function restoreCache(saved){
   if(ownIndex||ownCatalog)ownState=['ready','partial','cached'].includes(saved.ownState)?saved.ownState:'cached';
   if(ownState==='ready'&&(!ownIndex||!ownCatalog))ownState='partial';
   const v2Meta=current&&saved.v2Meta&&typeof saved.v2Meta==='object'?C.v2Meta({sources:[saved.v2Meta]}):null;
-  return {legacy,v2,v2Meta,fallback,entries:mergeOwn(fallback,ownCatalog),ownIndex,ownCatalog,ownState,
+  const extraMeta=current&&saved.extraMeta&&typeof saved.extraMeta==='object'&&Array.isArray(saved.extraIds)?C.v2Meta({sources:[saved.extraMeta]}):null;
+  const extraIds=extraMeta?saved.extraIds.map(C.id).filter(Boolean).slice(0,500):[];
+  return {legacy,v2,v2Meta,extraMeta,extraIds,fallback,entries:mergeOwn(fallback,ownCatalog),ownIndex,ownCatalog,ownState,
     updated:current&&ownState!=='unavailable'?saved.updated:0,error:saved.error||'',
     partial:!current||saved.partial===true||ownState!=='ready'};
 }
 async function saveCache(){
   try{
     await chrome.storage.local.set({catalog:{version:CACHE_VERSION,entries:Object.fromEntries(cache.fallback),
-      legacyEntries:Object.fromEntries(cache.legacy),v2Entries:Object.fromEntries(cache.v2),v2Meta:cache.v2Meta||null,
+      legacyEntries:Object.fromEntries(cache.legacy),v2Entries:Object.fromEntries(cache.v2),v2Meta:cache.v2Meta||null,extraMeta:cache.extraMeta||null,extraIds:cache.extraIds||[],
       ownIndex:storedProject(cache.ownIndex),ownCatalog:storedProject(cache.ownCatalog),ownState:cache.ownState,
       updated:cache.updated,error:cache.error,partial:cache.partial}});
   }catch{}
+}
+// Titles, covers and album places of the third source's tracks. Yandex refuses its API to this
+// worker's origin (403) and to GitHub's servers (451), so a music.yandex.* tab of ours asks for them.
+let yandexTab=null;
+async function yandexGet(url){
+  if(yandexTab==null||!C.yandexUrl(url))throw new Error('no-tab');
+  const r=await chrome.tabs.sendMessage(yandexTab,{type:'ymuc-yandex',url});
+  if(!r?.ok)throw new Error(r?.error||'yandex');return r.body;
+}
+async function extraMetaFor(extra,extraRaw){
+  const ids=[...extra.keys()].sort(),same=cache?.extraMeta&&JSON.stringify(cache.extraIds||[])===JSON.stringify(ids);
+  let meta=same?cache.extraMeta:ids.length&&yandexTab!=null?await C.yandexMeta(ids,yandexGet).catch(()=>null):null;
+  if(!same&&ids.length&&!Object.keys(meta?.tracks||{}).length)meta=null;
+  meta=C.mergeMeta(extraRaw?C.v2Meta(extraRaw):null,meta);
+  if(meta)for(const [k,r] of extra)if(meta.tracks[k]&&!meta.tracks[k].durationMs&&r.durationMs)meta.tracks[k]={...meta.tracks[k],durationMs:r.durationMs};
+  return {meta:meta||(cache?.extraMeta??null),ids:meta?ids:cache?.extraIds||[]};
 }
 async function load(force=false){
   if(task)return task;
@@ -107,7 +125,7 @@ async function load(force=false){
     // A successful own empty catalog intentionally replaces the previously approved entries.
     const legacy=old.status==='fulfilled'?old.value:cache?.legacy||new Map();
     const v2base=extended.status==='fulfilled'?extended.value:cache?.v2||new Map();
-    const extra=await extraTask,extraMeta=extraRaw?C.v2Meta(extraRaw):cache?.extraMeta||null;
+    const extra=await extraTask,{meta:extraMeta,ids:extraIds}=extra?await extraMetaFor(extra,extraRaw):{meta:cache?.extraMeta||null,ids:cache?.extraIds||[]};
     const v2=withExtra(v2base,extra||new Map([...(cache?.v2||[])].filter(([,r])=>mine(r.url))));
     const ownIndex=ownIndexResult.status==='fulfilled'?ownIndexResult.value:cache?.ownIndex||null;
     const ownCatalog=ownCatalogResult.status==='fulfilled'?ownCatalogResult.value:cache?.ownCatalog||null;
@@ -124,7 +142,7 @@ async function load(force=false){
       ownState==='cached'?'Собственная база недоступна; используются сохранённые данные':
       ownState==='partial'?'Собственная база обновлена частично; доступные записи сохранены':
       partial?'Некоторые источники недоступны; база загружена частично':'';
-    cache={legacy,v2,v2Meta:C.mergeMeta(freshMeta||cache?.v2Meta||null,extraMeta),extraMeta,fallback,entries,ownIndex,ownCatalog,ownState,updated:refreshed?Date.now():cache?.updated||0,error,partial};
+    cache={legacy,v2,v2Meta:C.mergeMeta(freshMeta||cache?.v2Meta||null,extraMeta),extraMeta,extraIds,fallback,entries,ownIndex,ownCatalog,ownState,updated:refreshed?Date.now():cache?.updated||0,error,partial};
     await saveCache();
     return cache;
   })().finally(()=>task=null);return task;
@@ -182,6 +200,7 @@ async function search(query){
 }
 async function route(msg,sender){
   const site=!!sender?.tab&&SITE.test(sender?.url||'');
+  if(site)yandexTab=sender.tab.id;
   const own=sender?.url?.startsWith(chrome.runtime.getURL(''));
   if(!msg||typeof msg.type!=='string')return {ok:false};
   if(msg.type==='catalog'&&site)return summary();
