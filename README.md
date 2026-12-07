@@ -1,18 +1,15 @@
 # Yandex-Music-UnCensored — расширение для браузера с автообновлением
 
-Сборка расширения [Yandex-Music-UnCensored](https://github.com/Iakovyt/Yandex-Music-UnCensored) для music.yandex.ru, которая **обновляется сама** с этого репозитория, хотя установлена через режим разработчика. Работает в Chrome, Яндекс Браузере, Edge, Brave, Arc и других браузерах на Chromium (версия 116 и новее), на Windows, macOS и Linux.
+Расширение Yandex-Music-UnCensored для music.yandex.ru, которая **обновляется сама** с этого репозитория, хотя установлена через режим разработчика. Работает в Chrome, Яндекс Браузере, Edge, Brave, Arc и других браузерах на Chromium (версия 116 и новее), на Windows, macOS и Linux.
 
 <p align="center"><img src="docs/popup.png" width="348" alt="Всплывающее окно расширения"></p>
 
-## Автор оригинала
+## Другие версии
 
-Расширение придумал и написал **[Iakovyt](https://github.com/Iakovyt)**:
+- [Mag1c3R/Yandex-Music-UnCensored-Windows](https://github.com/Mag1c3R/Yandex-Music-UnCensored-Windows) — для приложения на Windows;
+- [Mag1c3R/Yandex-Music-UnCensored-macOS](https://github.com/Mag1c3R/Yandex-Music-UnCensored-macOS) — для приложения на macOS.
 
-- [Iakovyt/Yandex-Music-UnCensored](https://github.com/Iakovyt/Yandex-Music-UnCensored) — оригинальное расширение;
-- [Iakovyt/Yandex-Music-UnCensored-Desktop](https://github.com/Iakovyt/Yandex-Music-UnCensored-Desktop) — версия для приложения на Windows;
-- [Mag1c3R/Yandex-Music-UnCensored-macOS](https://github.com/Mag1c3R/Yandex-Music-UnCensored-macOS) — порт для приложения на macOS.
-
-Каталог треков собирают проекты [FckCensorData](https://github.com/Hazzz895/FckCensorData) и [FkCensorData](https://github.com/fcensor-data/FkCensorData). Индекс («Наша база») берётся из [Mag1c3R/Yandex-Music-UnCensored-Data](https://github.com/Mag1c3R/Yandex-Music-UnCensored-Data). Он собран по образцу [базы Iakovyt](https://github.com/Iakovyt/Yandex-Music-UnCensored-Data) и пополняется автоматически.
+Каталог треков собирают проекты [FckCensorData](https://github.com/Hazzz895/FckCensorData) и [FkCensorData](https://github.com/fcensor-data/FkCensorData). Индекс («Наша база») берётся из [Mag1c3R/Yandex-Music-UnCensored-Data](https://github.com/Mag1c3R/Yandex-Music-UnCensored-Data). Он пополняется автоматически.
 
 Что добавлено в этой сборке, см. в [CHANGELOG.md](CHANGELOG.md). Главное: автообновление, объединённый тумблер «Антицензура + внешние источники» и сочетание клавиш ⌘⇧U / Ctrl+Shift+U.
 

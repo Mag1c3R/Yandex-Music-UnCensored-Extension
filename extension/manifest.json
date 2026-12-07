@@ -3,7 +3,7 @@
   "name": "Yandex-Music-UnCensored",
   "version": "0.4.9.8",
   "version_name": "0.4.9.8 (сборка Mag1c3R)",
-  "description": "Антицензура, восстановленные треки и оформление Яндекс Музыки. Автор оригинала — Iakovyt; сборка Mag1c3R с автообновлением.",
+  "description": "Антицензура, восстановленные треки и оформление Яндекс Музыки. Сборка Mag1c3R с автообновлением.",
   "homepage_url": "https://github.com/Mag1c3R/Yandex-Music-UnCensored-Extension",
   "minimum_chrome_version": "116",
   "permissions": [
