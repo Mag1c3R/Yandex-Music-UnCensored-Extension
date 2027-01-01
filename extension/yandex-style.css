@@ -130,3 +130,19 @@ main #ymuc-update-row span { min-width: 0; }
 .rv-now-stop { width: 34px; height: 34px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--ym-fill); color: var(--text); cursor: pointer; }
 .rv-now-stop svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
 .rv-note { color: var(--muted); font-size: 11px; line-height: 1.35; }
+
+/* The panel is higher than a popup may be and scrolls; a scroll bar would take its right edge on Windows. */
+html { scrollbar-width: none; }
+
+/* YaMUC: the codes lead to the same pages as a click. */
+main .yamuc { margin: 0 0 8px; padding: 11px 12px 12px; border: 0; border-radius: 18px; background: #1c1c1c; }
+main .yamuc h2 { font-size: 15px; line-height: 1.25; font-weight: 700; color: #fff; }
+main .yamuc p { margin-top: 3px; font-size: 11px; line-height: 1.35; color: #a3a3a3; }
+main .yamuc-phones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+main .yamuc a { display: block; border-radius: 12px; background: #2a2a2a; color: #fff; text-decoration: none; font-size: 12px; font-weight: 600; transition: background .15s ease; }
+main .yamuc a:hover { background: #383838; color: #fff; }
+main .yamuc a:active { background: #444; }
+main .yamuc-phone { padding: 8px 8px 7px; text-align: center; }
+main .yamuc-phone svg { display: block; width: 104px; height: 104px; margin: 0 auto 6px; padding: 8px; border-radius: 8px; background: #fff; fill: #000; }
+main .yamuc .yamuc-mac { display: flex; justify-content: space-between; margin-top: 8px; padding: 9px 12px; }
+main .yamuc-mac span + span { color: #a3a3a3; font-weight: 500; }

@@ -1,5 +1,9 @@
 # Изменения
 
+## 0.4.9.9
+
+- В настройках расширения первым стоит блок о [YaMUC](https://github.com/Mag1c3R/YaMUC) — отдельном приложении с волной, автомиксом, караоке, текстами песен и той же базой треков. Для Android и iPhone там QR-коды, для macOS — ссылка. По кодам можно и нажать.
+
 ## 0.4.9.8
 
 - Если трек есть и в [Yandex-Music-UnCensored-Tracks](https://github.com/Mag1c3R/Yandex-Music-UnCensored-Tracks), и в FckCensorData или FkCensorData, сначала играет версия из Yandex-Music-UnCensored-Tracks. Так битый файл в одной из сторонних баз можно заменить своим. Если своя версия не загрузится, играет следующая.
